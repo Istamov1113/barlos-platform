@@ -309,7 +309,7 @@ app.post('/api/assets', A, wrap((req, res) => {
   if (b.archived !== undefined) a.archived = !!b.archived;
   if (b.bond !== undefined) { if (!b.bond) a.bond = null; else if (a.group !== 'obligatsiya') throw bad('Kupon jadvali faqat obligatsiya guruhidagi aktivga qo‘yiladi.'); else a.bond = cleanBond(b.bond); }
   if (b.dpay !== undefined) { if (['none', 'monthly'].indexOf(b.dpay) < 0) throw bad('Foiz to‘lov davriyligi noto‘g‘ri.'); a.dpay = a.group === 'omonat' ? b.dpay : 'none'; }
-  if (b.dstart !== undefined) { if (b.dstart && !ISO(b.dstart)) throw bad('Omonat boshlanish sanasi YYYY-OO-KK ko‘rinishida bo‘lsin.'); a.dstart = b.dstart ? String(b.dstart) : ''; }
+  if (b.dstart !== undefined) { if (b.dstart && !ISO(b.dstart)) throw bad('Omonat boshlanish sanasi YYYY-OO-KK ko‘rinishida bo‘lsin.'); a.dstart = b.dstart ? fixDate(b.dstart) : ''; }
   if (b.dcap !== undefined) a.dcap = !!b.dcap;
   if (b.isin !== undefined) a.isin = String(b.isin || '').trim().toUpperCase().slice(0, 20);
   if (b.issuer !== undefined) a.issuer = String(b.issuer || '').trim().slice(0, 120);
@@ -1122,15 +1122,17 @@ function autoDeposits() {
   return n;
 }
 /* ---------------- Obligatsiya: kupon jadvali, yig'ilgan foiz, YTM signali, kupon yozuvlari ---------------- */
-const ISO = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && isFinite(Core.dayNum(String(v)));
+/* Sana: brauzer "15.02.26" ni 0026-02-15 deb saqlab qo'yadi -> yil 0026 bo'lsa 2026 ga to'g'rilanadi; 1990–2100 dan tashqari yil rad etiladi */
+const fixDate = v => { v = String(v == null ? '' : v).trim(); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v); if (m && +m[1] < 100) return (2000 + +m[1]) + '-' + m[2] + '-' + m[3]; return v; };
+const ISO = v => { v = fixDate(v); const m = /^(\d{4})-\d{2}-\d{2}$/.exec(v); return !!m && +m[1] >= 1990 && +m[1] <= 2100 && isFinite(Core.dayNum(v)); };
 function cleanBond(b) {
   b = b || {}; const nominal = +b.nominal; if (!(nominal > 0)) throw bad('Obligatsiya nominali musbat bo‘lsin.');
   const rate = +b.rate; if (!(rate >= 0 && rate <= 200)) throw bad('Kupon stavkasi 0–200% oralig‘ida bo‘lsin.');
   const freq = Math.round(+b.freq || 4); if ([1, 2, 3, 4, 6, 12].indexOf(freq) < 0) throw bad('Kupon davriyligi yiliga 1, 2, 3, 4, 6 yoki 12 marta bo‘lsin.');
   const o = { nominal, rate, freq };
-  ['first', 'maturity', 'issue'].forEach(k => { if (b[k]) { if (!ISO(b[k])) throw bad('Sana YYYY-OO-KK ko‘rinishida bo‘lsin (' + k + ').'); o[k] = String(b[k]); } });
+  ['first', 'maturity', 'issue'].forEach(k => { if (b[k]) { if (!ISO(b[k])) throw bad('Sana YYYY-OO-KK ko‘rinishida bo‘lsin (' + k + ').'); o[k] = fixDate(b[k]); } });
   if (b.redeem !== undefined && b.redeem !== '' && b.redeem !== null) { const r = +b.redeem; if (!(r > 0 && r <= 200)) throw bad('So‘ndirish narxi nominalning 0–200% oralig‘ida bo‘lsin.'); o.redeem = r; }
-  if (Array.isArray(b.coupons) && b.coupons.length) o.coupons = b.coupons.slice(0, 400).map(c => { if (!ISO(c && c.d)) throw bad('Kupon sanasi noto‘g‘ri.'); const x = { d: String(c.d) }; if (+c.amt > 0) x.amt = +c.amt; return x; });
+  if (Array.isArray(b.coupons) && b.coupons.length) o.coupons = b.coupons.slice(0, 400).map(c => { if (!ISO(c && c.d)) throw bad('Kupon sanasi noto‘g‘ri.'); const x = { d: fixDate(c.d) }; if (+c.amt > 0) x.amt = +c.amt; return x; });
   if (!o.coupons && !o.first && !o.maturity) throw bad('Birinchi kupon sanasi yoki so‘ndirish sanasi kerak.');
   if (b.sig !== undefined) o.sig = !!b.sig; if (b.dirty !== undefined) o.dirty = !!b.dirty; if (b.hurdle !== undefined && b.hurdle !== '' && b.hurdle !== null) { const h = +b.hurdle; if (!(h >= 0 && h <= 200)) throw bad('Maqsadli daromad 0–200% bo‘lsin.'); o.hurdle = h; }
   return o;
@@ -1184,6 +1186,17 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi.' }));
 
 
 /* ---------------- Ishga tushirish ---------------- */
+/* Eski ma'lumotdagi noto'g'ri yilni (0026) tuzatish: omonat boshlanish sanasi va obligatsiya sanalari */
+function fixBadDates() {
+  let n = 0;
+  db.all('assets').forEach(a => {
+    let ch = false;
+    if (a.dstart && fixDate(a.dstart) !== a.dstart) { a.dstart = fixDate(a.dstart); ch = true; }
+    const b = a.bond; if (b) { ['first', 'maturity', 'issue'].forEach(k => { if (b[k] && fixDate(b[k]) !== b[k]) { b[k] = fixDate(b[k]); ch = true; } }); (b.coupons || []).forEach(c => { if (c.d && fixDate(c.d) !== c.d) { c.d = fixDate(c.d); ch = true; } }); }
+    if (ch) { db.put('assets', a, true); n++; console.log('Sana tuzatildi (yil 00xx -> 20xx):', a.sym); }
+  });
+  return n;
+}
 function bootAdmin() {
   const em = auth.ADMIN_EMAIL, pw = process.env.ADMIN_PASSWORD;
   if (pw && !auth.find(em)) { if (!auth.validPw(pw)) { console.warn('ADMIN_PASSWORD kamida 8 belgi bo‘lsin.'); return; } auth.createUser({ email: em, name: 'Administrator', password: pw, verified: true }); console.log('Administrator yaratildi:', em); }
@@ -1191,7 +1204,7 @@ function bootAdmin() {
 }
 const PORT = +(process.env.PORT || 3000);
 if (require.main === module) {
-  settings(); bootAdmin(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
+  settings(); bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
   /* uzse.uz kunlik yangilash: har 30 daqiqada (havola sozlangan bo'lsa); seans 16:00 dan keyin ham ishlaydi */
   setInterval(() => syncAllHist().catch(e => console.error('tarix yangilash:', e.message)), 5 * 60e3); setTimeout(() => { db.all('assets').forEach(x => seedPrice(x.id)); syncAllHist().catch(() => { }); }, 15000);
   app.listen(PORT, () => {
@@ -1199,4 +1212,4 @@ if (require.main === module) {
     refreshPrices().catch(() => { });
   });
 }
-module.exports = { app, settings, loadS, reportLoop, stochRun, stochMap, refreshPrices, checkAlerts, fillTpl, syncProv, syncAllHist, provDue, histDue, bondLoop, bondInfo };
+module.exports = { fixBadDates, app, settings, loadS, reportLoop, stochRun, stochMap, refreshPrices, checkAlerts, fillTpl, syncProv, syncAllHist, provDue, histDue, bondLoop, bondInfo };

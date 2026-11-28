@@ -550,6 +550,24 @@ const srv = app.listen(0, async () => {
       /* kutilayotgan eski arizalar bekor qilinadi */
       r = await cl4('POST', '/api/dep', { acc: a4, amount: 150000, method: 'card' }); const id6 = r.j.id; ok((await depOf(id6)).status === 'To‘lov kutilmoqda', 'kutilayotgan ariza (24 soat sinovi uchun)');
     }
+    /* ===== Omonat foizi signali: noto'g'ri yil (0026) bilan boshlanish sanasi ===== */
+    { const stA = (await adm('GET', '/api/state')).j, uzId = stA.assets.filter(a => a.sym === 'UZS')[0].id, a4 = (await cl4('GET', '/api/state')).j.accounts[0].id, DAY = 864e5;
+      const iso = ms => new Date(ms + 5 * 36e5).toISOString().slice(0, 10), T0 = Date.now();
+      const d11 = new Date(T0 - 11 * DAY), ann = new Date(Date.UTC(d11.getUTCFullYear(), d11.getUTCMonth() - 9, d11.getUTCDate())), annIso = ann.toISOString().slice(0, 10), bad = annIso.replace(/^20/, '00');
+      r = await adm('POST', '/api/assets', { sym: 'OMNT', name: 'Sinov omonat', group: 'omonat', curr: 'UZS', price: 1, rate: 18, dpay: 'monthly', dstart: bad }); ok(r.s === 200, 'omonat aktiv yaratildi: ' + JSON.stringify(r.j));
+      let om = (await adm('GET', '/api/state')).j.assets.filter(a => a.sym === 'OMNT')[0]; ok(om.dstart === annIso, 'yil 0026 -> 2026 avtomatik to‘g‘rilandi: ' + om.dstart + ' / ' + bad);
+      r = await adm('POST', '/api/assets', { id: om.id, sym: 'OMNT', name: 'Sinov omonat', group: 'omonat', curr: 'UZS', price: 1, rate: 18, dpay: 'monthly', dstart: '1850-01-01' }); ok(r.s === 400, 'yil 1850 rad etiladi');
+      await adm('POST', '/api/tx', { acc: a4, aid: uzId, type: 'DEPOZIT', amount: 20000000, price: 1, t: T0 - 40 * DAY });
+      r = await adm('POST', '/api/tx', { acc: a4, aid: om.id, type: 'BUY', amount: 8813000, price: 1, t: T0 - 33 * DAY }); ok(r.s === 200, 'omonatga mablag‘ o‘tkazildi: ' + JSON.stringify(r.j).slice(0, 120));
+      r = await adm('GET', '/api/deposits'); let due = r.j.due.filter(x => x.sym === 'OMNT' && x.acc === a4);
+      ok(due.some(x => x.status === 'yozilmagan' && x.amt > 0 && x.date === iso(T0 - 10 * DAY)), 'oylik foiz signali keldi (10 kun oldin to‘lanishi kerak edi): ' + JSON.stringify(due.map(x => [x.date, x.status, Math.round(x.amt)])));
+      /* eski buzilgan ma'lumot: bazaga 0026 yozib, ishga tushirishdagi tuzatishni tekshirish */
+      const dbm = require('../src/db'); { const a = dbm.get('assets', om.id); a.dstart = bad; dbm.put('assets', a, true); }
+      let dd = require('../public/core.js').depDue({ assets: [Object.assign({}, dbm.get('assets', om.id))], accounts: [{ id: a4, name: 'x' }], tx: (await adm('GET', '/api/state')).j.tx }, Date.now(), { ahead: 3, back: 30 }); ok(dd.length > 0, 'buzilgan sana bo‘lsa ham signal yo‘qolmaydi (zaxira: birinchi kirim kuni)');
+      ok(require('../server.js').fixBadDates() === 1 && dbm.get('assets', om.id).dstart === annIso, 'ishga tushirishda eski noto‘g‘ri sana tuzatildi');
+      r = await adm('GET', '/api/deposits'); const it = r.j.due.filter(x => x.sym === 'OMNT' && x.status === 'yozilmagan')[0]; const nT = (await adm('GET', '/api/state')).j.tx.length;
+      r = await adm('POST', '/api/deposits/accept', { key: it.key }); ok(r.s === 200 && (await adm('GET', '/api/state')).j.tx.length === nT + 1, 'foiz tasdiqlandi va omonat qoldig‘iga yozildi: ' + JSON.stringify(r.j).slice(0, 100));
+    }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);
 });
