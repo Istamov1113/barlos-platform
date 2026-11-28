@@ -365,8 +365,8 @@
     S.assets.filter(function (x) { return x.group === 'omonat' && !x.archived && +x.rate > 0 && DEP_STEP[x.dpay]; }).forEach(function (x) {
       S.accounts.filter(function (a) { return !a.archived; }).forEach(function (acc) {
         var E = depEvents(S, acc.id, x.id); if (!E.ev.length) return;
-        var first = x.dstart && isFinite(dayNum(x.dstart)) ? dayNum(x.dstart) : dayNum(E.ev[0].d), anchor = new Date(first * 864e5).getUTCDate(), step = DEP_STEP[x.dpay];
-        for (var k = 1; k < 600; k++) {
+        var first = x.dstart && dayNum(x.dstart) > dayNum('1990-01-01') ? dayNum(x.dstart) : dayNum(E.ev[0].d), anchor = new Date(first * 864e5).getUTCDate(), step = DEP_STEP[x.dpay];
+        for (var k = Math.max(1, Math.floor((today - (opt.back != null ? opt.back : 400) - first) / 31) - 1), kEnd = k + 700; k < kEnd; k++) {
           var ann = addMonths(first, step * k, anchor), pn = ann + 1; if (pn > today + ahead) break; if (pn < today - back) continue;
           var ps = dayStr(pn), pd = dayStr(ann), key = 'dp|' + x.id + '|' + acc.id + '|' + ps, done = S.tx.some(function (t) { return t.bk === key && t.status === 'Bajarildi'; });
           var st = pn <= today ? depAccrue(S, acc.id, x, pd, pd) : null, amt = st ? st.unpaid : 0, dd = pn - today;

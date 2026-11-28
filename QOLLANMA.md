@@ -53,6 +53,12 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.18.1: Omonat foizi signali kelmasligi tuzatildi
+
+**Sabab:** omonat boshlanish sanasi "15.02.0026" (yil 0026) yozilgan edi — brauzer sana maydoniga "15.02.26" yozilsa shunday saqlanadi. Tizim to'lov sanalarini 1926-yildan boshlab sanab, bugunga yetmasdi, shuning uchun signal chiqmasdi.
+**Tuzatish:** (1) 0026 kabi qisqa yil saqlashda avtomatik 2026 ga to'g'rilanadi, 1990–2100 dan tashqari yil rad etiladi, sana maydoniga ham shu chegara qo'yildi; (2) serverni ishga tushirganda mavjud noto'g'ri sanalar (omonat va obligatsiya) o'zi tuzatiladi; (3) buzilgan sana qolib ketsa ham, signal birinchi kirim kuniga qarab chiqadi.
+Yangilagach serverni qayta ishga tushiring — Intellekt omonati sanasi 15.02.2026 bo'ladi va oylik foiz signali (16-sana) Avto savdo → Omonat foizi bo'limida ko'rinadi.
+
 ## 2.18.0: Karta orqali onlayn depozit (bank ekvayringi, Humo/Uzcard)
 
 Mijoz Mablag'lar sahifasida summani kiritadi → bankning to'lov sahifasida kartadan to'laydi → bank BARLOSga xabar beradi → sayt tekshirib, mijoz hisobini **darhol** to'ldiradi. Mijoz 5 bosqichni ko'radi: 1) Ariza yaratildi · 2) Mablag' kartadan yechildi · 3) Hisobingiz to'ldirildi · 4) Bank mablag'ni BARLOS hisob raqamiga jo'natdi · 5) BARLOS bank hisobiga kelib tushdi. 4–5-bosqichni **admin** bank ko'chirmasi bo'yicha tasdiqlaydi (Amallar → So'rovlar → "Bank hisobiga tushdi").
