@@ -76,7 +76,7 @@ function render(blocks, meta, opts) {
       for (let i = 0; i < n; i++) {
         doc.switchToPage(rg.start + i); doc.page.margins.bottom = 0;
         if (opts.draft) { doc.save(); doc.fillOpacity(0.07).font('B').fontSize(86).fillColor('#000000'); doc.rotate(-38, { origin: [PW / 2, PH / 2] }); doc.text('QORALAMA', PW / 2 - 230, PH / 2 - 40, { width: 460, align: 'center', lineBreak: false }); doc.restore(); }
-        if (opts.reserve) {
+        if (opts.reserve && !opts.blank) {
           const y0 = PH - 104, h = 56;
           if (s) {
             doc.save(); doc.roundedRect(40, y0, PW - 80, h, 3).lineWidth(0.8).strokeColor(GOLD).stroke(); doc.restore();

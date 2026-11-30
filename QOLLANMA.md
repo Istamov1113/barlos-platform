@@ -53,6 +53,27 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.20.0: Hisobotlarni Google Docs'da tahrirlash, PDFga QR qo'yish, Google Drive'ga saqlash
+
+**Qanday ishlaydi**
+1. Hisobotlar → PDF hisobotlar → qoralamada «Tahrirlash va imzolash» → «Google Docs'da ochish». Hisobot sizning Google Drive'ingizdagi «BARLOS hisobotlar» papkasida Google Docs hujjati bo'lib ochiladi.
+2. Google Docs'da xohlaganingizcha tuzatasiz (Google o'zi saqlaydi).
+3. BARLOS'ga qaytib **«Saqlash va PDF qilish»** — hujjat Google'dan PDF qilib olinadi, ko'rib chiqasiz.
+4. **«Imzolash»** (parolingiz bilan) — PDFning **har bir betining** pastki o'ng burchagiga QR kod va elektron imzo muhri qo'yiladi, tayyor PDF **Google Drive'ga saqlanadi** (xuddi shu «BARLOS hisobotlar» papkasiga), hujjat qulflanadi va mijozga ko'rinadi.
+5. QR kod skanerlansa, BARLOS tekshiruv sahifasi ochiladi (haqiqiyligi, kim va qachon imzolagani) va u yerdan imzolangan PDF ochiladi. Agar `.env` da `GOOGLE_PUBLIC=1` bo'lsa, tugma to'g'ridan-to'g'ri Drive'dagi PDFni ochadi (u holda Drive faylini havolasi bor har kim ko'ra oladi).
+- Google ulanmagan bo'lsa, hisobotlar avvalgidek saytning o'z tahrir oynasida tuzatiladi. Google Docs'da ochilgan hujjat sayt ichida tahrirlanmaydi.
+- Drive'ga yuklash o'xshamasa (internet/Google xatosi), hujjat imzolanmaydi va qoralama bo'lib qoladi — qayta urinasiz.
+- Imzolangan PDF o'zgarmaydi: keyin Google Docs hujjatini o'zgartirsangiz ham. Yangi tahrir kerak bo'lsa «Yangi versiya».
+
+**Google'ni ulash (bir marta, taxminan 10 daqiqa)**
+1. console.cloud.google.com ga o'z Google hisobingiz bilan kiring → yuqorida «Yangi loyiha» (nomi: BARLOS).
+2. «APIs & Services» → «Library» → **Google Drive API** ni qidirib «Enable» bosing.
+3. «OAuth consent screen» → User type: **External** → ilova nomi BARLOS, email o'zingizniki → «Test users» ga o'z Gmail'ingizni qo'shing → saqlang. Keyin shu sahifada **«Publish app» (In production)** ni bosing. (Bosmasangiz, ulanish 7 kundan keyin o'chib qoladi.)
+4. «Credentials» → «Create credentials» → **OAuth client ID** → turi **Web application** → «Authorized redirect URIs» ga yozing: `https://sizning-domen.uz/api/google/callback` (domenni o'zingiznikiga almashtiring; `.env` dagi `PUBLIC_URL` bilan bir xil bo'lsin).
+5. Chiqqan **Client ID** va **Client secret** ni serverdagi `.env` fayliga yozing: `GOOGLE_CLIENT_ID=...` va `GOOGLE_CLIENT_SECRET=...`. Serverni qayta ishga tushiring.
+6. BARLOS → Hisobotlar → PDF hisobotlar → «Google Docs va Google Drive» kartasida **«Google'ni ulash»**. Google «ilova tekshirilmagan» deb ogohlantirsa: «Advanced» → «Go to BARLOS» → ruxsat bering. BARLOS faqat o'zi yaratgan fayllarga kira oladi, Drive'ingizdagi boshqa fayllarni ko'rmaydi.
+**Eslatma:** bu qism faqat soxta Google serveri bilan sinalgan; haqiqiy Google bilan birinchi marta sizning serveringizda ishlaydi. Muammo chiqsa, xato matni ekranda ko'rinadi — menga yuboring.
+
 ## 2.19.0: Komissiya birjaga qarab + hisobotlar (qoralama → tahrir → imzo → mijozga)
 
 ### 1. Komissiya xatosi tuzatildi

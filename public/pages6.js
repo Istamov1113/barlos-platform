@@ -49,8 +49,9 @@
   function draw() {
     if (!E) return; var ov = E.ov, body = ov.querySelector('.re-body'), sc = body ? body.scrollTop : 0, pw = ov.querySelector('#reSignPw'), pwv = pw ? pw.value : '';
     var h = top() + '<div class="re-body">';
-    if (E.tab === 'edit') h += '<p class="sub" style="margin-top:0">Matn va jadval katakchalarini to‘g‘ridan-to‘g‘ri tuzating. Tugatgach «Saqlash va PDF qilish» ni bosing — PDF avtomatik yangilanadi va imzolash qismi chiqadi.</p>' + E.blocks.map(blockHtml).join('');
-    else h += '<div style="height:70vh"><iframe src="/api/reports/' + esc(E.id) + '/pdf?ts=' + E.ts + '" title="PDF"></iframe></div><p class="muted" style="font-size:12px"><a href="/api/reports/' + esc(E.id) + '/pdf?dl=1" download>PDF ni yuklab olish</a> · <a href="/api/reports/' + esc(E.id) + '/pdf" target="_blank" rel="noopener">Yangi oynada ochish</a></p>' + (E.rec.status === 'Qoralama' ? (E.dirty ? '<p class="bad">O‘zgarishlar saqlanmagan. Avval «Tahrirlash» bo‘limida saqlang.</p>' : signPanel()) : '<p class="ok">Hujjat imzolangan: ' + esc(E.rec.signedBy || '') + '.</p>');
+    if (E.tab === 'edit' && E.rec.gdoc) h += '<div class="re-sign"><b>Hujjat Google Docs’da tahrirlanmoqda</b><p class="sub" style="margin:4px 0 8px">Google Docs’da matn va jadvallarni tuzating (Google avtomatik saqlaydi). Tugatgach shu yerga qaytib «Saqlash va PDF qilish» ni bosing — PDF avtomatik olinadi va imzolash qismi chiqadi.</p><a class="btn" href="' + esc(E.rec.gdoc) + '" target="_blank" rel="noopener">Google Docs’ni ochish</a></div>';
+    else if (E.tab === 'edit') h += (E.google && E.google.on ? '<div class="re-sign" style="margin:0 0 12px"><b>Google Docs’da tahrirlash</b><p class="sub" style="margin:4px 0 8px">Google Docs’ga o‘tib tahrirlashni xohlasangiz, hujjat sizning Google Drive’ingizda ochiladi. Shundan keyin sayt ichida tahrirlash yopiladi.</p><button class="btn" data-re="gopen"' + (E.busy ? ' disabled' : '') + '>Google Docs’da ochish</button></div>' : '') + '<p class="sub" style="margin-top:0">Matn va jadval katakchalarini to‘g‘ridan-to‘g‘ri tuzating. Tugatgach «Saqlash va PDF qilish» ni bosing — PDF avtomatik yangilanadi va imzolash qismi chiqadi.</p>' + E.blocks.map(blockHtml).join('');
+    else h += '<div style="height:70vh"><iframe src="/api/reports/' + esc(E.id) + '/pdf?ts=' + E.ts + '" title="PDF"></iframe></div><p class="muted" style="font-size:12px"><a href="/api/reports/' + esc(E.id) + '/pdf?dl=1" download>PDF ni yuklab olish</a> · <a href="/api/reports/' + esc(E.id) + '/pdf" target="_blank" rel="noopener">Yangi oynada ochish</a></p>' + (E.rec.status === 'Qoralama' ? (E.dirty ? '<p class="bad">O‘zgarishlar saqlanmagan. Avval «Tahrirlash» bo‘limida saqlang.</p>' : signPanel()) : '<p class="ok">Hujjat imzolangan: ' + esc(E.rec.signedBy || '') + '.' + (E.rec.drive ? ' PDF Google Drive’ga saqlandi: <a href="' + esc(E.rec.drive) + '" target="_blank" rel="noopener">Drive’da ochish</a>' : '') + '</p>');
     ov.innerHTML = h + '</div>'; var nb = ov.querySelector('.re-body'); if (nb) nb.scrollTop = sc; var np = ov.querySelector('#reSignPw'); if (np && pwv) np.value = pwv;
   }
 
@@ -70,11 +71,16 @@
     else if (a === 'delr') { E.blocks[i].rows.splice(j, 1); E.dirty = true; draw(); }
     else if (a === 'addr') { var b = E.blocks[i]; b.rows.push(b.cols.map(function () { return ''; })); E.dirty = true; draw(); }
     else if (a === 'delp') { E.blocks[i].pairs.splice(k, 1); E.dirty = true; draw(); }
-    else if (a === 'save') save(); else if (a === 'sign') sign();
+    else if (a === 'save') save(); else if (a === 'sign') sign(); else if (a === 'gopen') gopen();
+  }
+  function gopen() {
+    if (E.busy) return; if (E.dirty && !confirm('Sayt ichidagi saqlanmagan o‘zgarishlar Google hujjatiga o‘tmaydi. Davom etilsinmi?')) return;
+    var w = window.open('', '_blank'); E.busy = true; draw();
+    return B.api('POST', '/api/reports/' + E.id + '/gdoc', {}).then(function (r) { E.rec = r.rec; E.busy = false; E.dirty = false; if (w) w.location.href = r.rec.gdoc; draw(); }).catch(function (x) { if (w) w.close(); E.busy = false; msg(x.message); draw(); });
   }
   function save() {
     if (E.busy) return; E.busy = true; draw();
-    return B.api('PUT', '/api/reports/' + E.id + '/doc', { blocks: E.blocks }).then(function (r) { E.rec = r.rec; E.dirty = false; E.ts = Date.now(); E.tab = 'pdf'; E.busy = false; msg('Saqlandi, PDF yangilandi'); draw(); })
+    return B.api(E.rec.gdoc ? 'POST' : 'PUT', '/api/reports/' + E.id + (E.rec.gdoc ? '/gdoc/pdf' : '/doc'), E.rec.gdoc ? {} : { blocks: E.blocks }).then(function (r) { E.rec = r.rec; E.dirty = false; E.ts = Date.now(); E.tab = 'pdf'; E.busy = false; msg('Saqlandi, PDF yangilandi'); draw(); })
       .catch(function (x) { E.busy = false; msg(x.message); draw(); });
   }
   function sign() {
@@ -90,9 +96,22 @@
     return B.api('GET', '/api/reports/' + id + '/doc').then(function (d) {
       var ov = document.createElement('div'); ov.id = 'repEd'; document.body.appendChild(ov); document.body.style.overflow = 'hidden';
       ov.addEventListener('input', onInput); ov.addEventListener('click', onClick);
-      E = { id: id, rec: d.rec, meta: d.meta, blocks: d.blocks, dirty: false, busy: false, tab: d.rec.status === 'Qoralama' ? 'edit' : 'pdf', ts: Date.now(), ov: ov }; draw();
+      E = { id: id, rec: d.rec, meta: d.meta, blocks: d.blocks, google: d.google, dirty: false, busy: false, tab: d.rec.status === 'Qoralama' ? 'edit' : 'pdf', ts: Date.now(), ov: ov }; draw();
     }).catch(function (x) { msg(x.message); });
   };
+  /* Google ulanishi kartasi (Hisobotlar sahifasi, admin) */
+  var GS = null, gLoading = false;
+  function gLoad() { if (gLoading) return; gLoading = true; B.api('GET', '/api/google/status').then(function (r) { GS = r; gLoading = false; B.rerender(); }).catch(function () { gLoading = false; GS = { on: false, configured: false, err: true }; }); }
+  B.googleCard = function () {
+    if (!GS) { gLoad(); return ''; }
+    var h = '<section class="card stack"><h2>Google Docs va Google Drive</h2>';
+    if (GS.on) h += '<p class="sub">Ulangan' + (GS.email ? ': <b>' + esc(GS.email) + '</b>' : '') + '. Hisobotlarni Google Docs’da tahrirlash mumkin; imzolangan PDF Drive’dagi «BARLOS hisobotlar» papkasiga saqlanadi.' + (GS.mock ? ' (sinov rejimi)' : '') + '</p>' + (GS.mock ? '' : '<div class="row"><button class="btn small ghost" data-act="gdisc">Uzish</button></div>');
+    else if (GS.configured) h += '<p class="sub">Hisobotlarni Google Docs’da tahrirlash va imzolangan PDFni Google Drive’ga saqlash uchun o‘z Google hisobingizni ulang. BARLOS faqat o‘zi yaratgan fayllarga kira oladi.</p><div class="row"><a class="btn" href="/api/google/connect">Google’ni ulash</a></div>';
+    else h += '<p class="sub">Google hali sozlanmagan. Serverdagi <code>.env</code> fayliga <code>GOOGLE_CLIENT_ID</code> va <code>GOOGLE_CLIENT_SECRET</code> yozilishi kerak (QOLLANMA.md → «Google’ni ulash»). Google’dagi «Authorized redirect URI» maydoniga quyidagi manzil yoziladi:<br><code>' + esc(GS.redirect || '') + '</code></p>';
+    return h + '</section>';
+  };
+  B.acts.gdisc = function () { if (!confirm('Google ulanishi uzilsinmi? Drive’dagi fayllar o‘chmaydi.')) return; return B.run(B.api('POST', '/api/google/disconnect', {}), 'Google uzildi').then(function () { GS = null; B.rerender(); }); };
+  if (/google=ok/.test(location.hash)) setTimeout(function () { msg('Google hisobingiz ulandi'); }, 1500); else if (/google=bekor/.test(location.hash)) setTimeout(function () { msg('Google ulanishi bekor qilindi'); }, 1500);
   B.acts.repedit = function (el) { return B.repEditOpen(el.getAttribute('data-v')); };
   B.acts.repdel = function (el) {
     if (!confirm('Bu qoralama o‘chirilsinmi?')) return;
