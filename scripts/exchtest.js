@@ -18,6 +18,13 @@ const srv = http.createServer((req, res) => {
     if (P === '/api/v2/spot/trade/orderInfo') return J({ code: '00000', data: [{ status: 'partially_filled', baseVolume: '0.002', priceAvg: '80000' }] });
     if (P === '/api/v2/spot/trade/fills') return J({ code: '00000', data: [] });
     if (P === '/api/v2/spot/account/assets') return J({ code: '00000', data: [] });
+    if (P === '/token') { const f = new URLSearchParams(b); if (f.get('grant_type') === 'refresh_token' && f.get('refresh_token') === 'RT') return J({ access_token: 'AT1', expires_in: 3600 }); if (f.get('grant_type') === 'authorization_code' && f.get('code') === 'CODE1') return J({ access_token: 'AT1', refresh_token: 'RT', expires_in: 3600 }); return J({ error: 'invalid_grant', error_description: 'yaroqsiz' }, 400); }
+    if (P === '/userinfo') return J({ email: 'admin@gmail.test' });
+    if (P === '/drive/v3/files' && req.method === 'POST') return J({ id: 'F1' });
+    if (P === '/drive/v3/files/F1') return J({ id: 'F1', trashed: false });
+    if (P === '/upload/drive/v3/files') return J({ id: 'D' + log.filter(l => l.p === '/upload/drive/v3/files').length, webViewLink: 'https://drive.google.com/file/d/X/view' });
+    if (/^\/drive\/v3\/files\/D1\/export$/.test(P)) { res.writeHead(200, { 'content-type': 'application/pdf' }); return res.end('%PDF-1.4 fake'); }
+    if (/\/permissions$/.test(P)) return J({ id: 'perm' });
     if (P === '/orders' && req.method === 'POST') return J({ id: 'B-1', pay_url: 'https://bank.test/pay/B-1' });
     if (P === '/orders/B-1') return J({ id: 'B-1', status: 'paid', amount: 25000000 });
     if (P === '/v1/api/iserver/auth/status') return J({ authenticated: true });
@@ -63,6 +70,19 @@ srv.listen(0, async () => {
     r = await bk.status({ id: 'D1001', xid: 'B-1' }); ok(r.state === 'paid' && r.amount === 250000, 'bankpay status: ' + JSON.stringify(r));
     const cbb = JSON.stringify({ order_id: 'D1001', id: 'B-1', status: 'paid', amount: 25000000 }); r = bk.parseCallback(cbb, { 'x-signature': crypto.createHmac('sha256', 'bsec').update(cbb).digest('hex') }); ok(r.orderId === 'D1001' && r.state === 'paid' && r.amount === 250000, 'bankpay callback o‘qildi');
     ok((() => { try { bk.parseCallback(cbb, { 'x-signature': 'xato' }); return false; } catch (e) { return true; } })(), 'bankpay noto‘g‘ri imzo rad etildi');
+    /* Google Docs / Drive (soxta Google serverida) */
+    process.env.DATA_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'brl-g-')); Object.assign(process.env, { GOOGLE_TEST_BASE: base, GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csec' }); delete process.env.GOOGLE_MOCK;
+    const G = require('../src/google'), dbG = require('../src/db'); ok(!G.status().on && G.status().configured, 'Google: ulanmagan, lekin sozlangan');
+    r = await G.createDoc('x', [], {}).then(() => 'ok', e => e.message); ok(/ulanmagan/.test(r), 'Google: ulanmasdan Doc yaratib bo‘lmaydi');
+    const au = new URL(G.authUrl('https://x.uz/api/google/callback', 'U1')); ok(au.host === 'accounts.google.com' && au.searchParams.get('client_id') === 'cid' && au.searchParams.get('access_type') === 'offline' && /drive\.file/.test(au.searchParams.get('scope')) && au.searchParams.get('redirect_uri') === 'https://x.uz/api/google/callback', 'Google: ulash manzili to‘g‘ri');
+    r = await G.callback('CODE1', 'noto‘g‘ri', 'https://x.uz/cb', 'U1').then(() => 'ok', e => e.message); ok(/noto‘g‘ri|eskirgan/.test(r), 'Google: noto‘g‘ri state rad etildi');
+    r = await G.callback('CODE1', au.searchParams.get('state'), 'https://x.uz/cb', 'U1').then(() => 'ok', e => e.message); ok(r === 'ok' && G.status().on && G.status().email === 'admin@gmail.test', 'Google: ulandi (' + r + ')');
+    const dc = await G.createDoc('R1 · Sinov', [{ t: 'header', title: 'Sarlavha', sub: '' }, { t: 'table', cols: [{ h: 'A' }], rows: [['Qiymat ‘1’']] }], { title: 'x' }); ok(dc.id === 'D1' && /docs\.google\.com\/document\/d\/D1\/edit/.test(dc.url), 'Google: Doc yaratildi');
+    const up1 = log.filter(l => l.p === '/upload/drive/v3/files')[0]; ok(up1.h.authorization === 'Bearer AT1' && /multipart\/related/.test(up1.h['content-type']) && up1.b.indexOf('"mimeType":"application/vnd.google-apps.document"') > 0 && up1.b.indexOf('"parents":["F1"]') > 0 && up1.b.indexOf('Qiymat ‘1’') > 0 && up1.b.indexOf('text/html') > 0, 'Google: Doc so‘rovi shakli (papka, HTML, jadval)');
+    const pdfx = await G.exportPdf('D1'); ok(pdfx.toString().startsWith('%PDF-'), 'Google: PDF eksport');
+    const pu = await G.uploadPdf('a.pdf', Buffer.from('%PDF-bayt')); const up2 = log.filter(l => l.p === '/upload/drive/v3/files')[1]; ok(pu.id === 'D2' && up2.b.indexOf('"mimeType":"application/pdf"') > 0 && up2.b.indexOf('%PDF-bayt') > 0, 'Google: PDF Drive’ga yuklandi');
+    ok(log.filter(l => /permissions$/.test(l.p)).length === 0, 'Google: sukut bo‘yicha PDF hammaga ochilmaydi'); process.env.GOOGLE_PUBLIC = '1'; await G.uploadPdf('b.pdf', Buffer.from('%PDF-2')); ok(log.filter(l => /permissions$/.test(l.p)).length === 1, 'Google: GOOGLE_PUBLIC=1 bo‘lsa havola bilan ochiladi');
+    G.disconnect(); ok(!G.status().on, 'Google: uzildi');
     /* kalitsiz */
     delete process.env.BINANCE_API_KEY; ok(!ex.get('Binance').ready(), 'kalitsiz binance tayyor emas'); ok(ex.get('Mock') === null || process.env.EXCH_MOCK === '1', 'Mock faqat EXCH_MOCK=1 da');
     r = await ex.get('IBKR').call.call(Object.assign({}, ib, { base: () => 'http://127.0.0.1:1/x' }), 'GET', '/p').then(() => 'ok', e => e.message); ok(/Tarmoq xatosi/.test(r), 'tarmoq xatosi aniq xabar: ' + r);

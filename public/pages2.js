@@ -620,6 +620,7 @@
     var admDocs = R.list.filter(function (r) { return r.scope === 'admin'; }), cl = R.list.filter(function (r) { return r.scope === 'client'; });
     h += '<div class="notice" style="background:var(--accent-soft);color:var(--accent)">Hisobotlar avtomatik tayyorlanadi (oylik, har chorak, yillik) va avval QORALAMA bo‘ladi. Siz tekshirib, kerak bo‘lsa saytning o‘zida tuzatasiz, so‘ng imzolaysiz — shundan keyingina mijozga ko‘rinadi. Eski hujjatlar o‘chirilmaydi.</div>';
     if (admin) {
+      h += (B.googleCard ? B.googleCard() : '');
       h += '<section class="card stack"><h2>Soliq va NAPP hujjatlari</h2><p class="sub">Har chorak tugagach avtomatik tayyorlanadi (NAPP: F1, F2, F8; soliq: F6 va mijoz daromadlari jamlanmasi). Faqat admin ko‘radi.</p>' + repTable(admDocs, false) + '</section>';
       var accs = D().accounts.filter(function (a) { return !a.archived; });
       h += '<section class="card stack"><h2>Hozir tayyorlash</h2><p class="sub">Istalgan davr uchun qo‘lda tayyorlash. Yangi versiya qo‘shiladi, eskisi saqlanadi. Davr: oylik 2026-10, chorak 2026-Q3, yillik 2026.</p><form data-form="repgen" class="stack"><div class="form-grid">' +

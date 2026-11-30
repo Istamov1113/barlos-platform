@@ -2,7 +2,7 @@
 /* API sinovi: serverni vaqtincha bazada ishga tushirib, asosiy oqimni tekshiradi.  npm test */
 const path = require('path'), os = require('os'), fs = require('fs');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'barlos-test-'));
-process.env.EXCH_MOCK = '1'; process.env.PAY_MOCK = '1'; process.env.ADMIN_PASSWORD = 'AdminParol123'; process.env.ADMIN_EMAIL = 'eldoristamov381@gmail.com';
+process.env.EXCH_MOCK = '1'; process.env.GOOGLE_MOCK = '1'; process.env.PAY_MOCK = '1'; process.env.ADMIN_PASSWORD = 'AdminParol123'; process.env.ADMIN_EMAIL = 'eldoristamov381@gmail.com';
 const { app } = require('../server.js'); const auth = require('../src/auth');
 if (!auth.find(process.env.ADMIN_EMAIL)) auth.createUser({ email: process.env.ADMIN_EMAIL, name: 'Administrator', password: process.env.ADMIN_PASSWORD, verified: true });
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('XATO:', m); } };
@@ -416,6 +416,31 @@ const srv = app.listen(0, async () => {
         const bd = await fetch(base + '/api/repverify/' + dr.id + '?h=0000000000000000').then(x => x.json()); ok(bd.ok && !bd.match, 'noto‘g‘ri nazorat kodi aniqlanadi');
         const nf0 = await fetch(base + '/verify/R999999'); ok(nf0.status === 404, 'noma‘lum hujjat topilmadi');
         const other = drafts.filter(x => x.id !== dr.id)[0]; r = await adm('DELETE', '/api/reports/' + other.id); ok(r.s === 200, 'qoralamani o‘chirish mumkin'); pdf = await raw(adm, other.id); ok(pdf.s === 403 || pdf.s === 404, 'o‘chirilgan qoralama PDF si yo‘q');
+        /* ---- 2.20.0: Google Docs'da tahrirlash -> PDF -> QR -> Drive ---- */
+        const gst = (await adm('GET', '/api/google/status')).j; ok(gst.on && gst.mock, 'Google (sinov) ulangan holatda');
+        r = await cl2('GET', '/api/google/status'); ok(r.s === 403, 'mijoz Google holatini ko‘ra olmaydi');
+        const gd = drafts.filter(x => x.id !== dr.id && x.id !== other.id && x.scope === 'client' && x.accId === acc2)[0] || drafts.filter(x => x.id !== dr.id && x.id !== other.id && x.scope === 'client')[0]; ok(!!gd, 'Google sinovi uchun qoralama bor');
+        r = await adm('POST', '/api/reports/' + gd.id + '/gdoc/pdf'); ok(r.s === 409, 'Google Docs ochilmasdan PDF olib bo‘lmaydi');
+        r = await adm('POST', '/api/reports/' + gd.id + '/gdoc'); ok(r.s === 200 && /docs\.google\.com\/document\/d\//.test(r.j.rec.gdoc), 'hisobot Google Docs hujjati sifatida yaratildi');
+        const gdocId = r.j.rec.gdoc.split('/d/')[1].split('/')[0], again = await adm('POST', '/api/reports/' + gd.id + '/gdoc'); ok(again.j.rec.gdoc === r.j.rec.gdoc, 'Google hujjati ikkinchi marta yaratilmaydi');
+        r = await adm('GET', '/api/reports/' + gd.id + '/doc'); const gb = r.j.blocks, h2g = gb.filter(b => b.t === 'h2')[0];
+        require('../src/google.js').mockEdit(gdocId, bl => { bl.filter(b => b.t === 'h2')[0].text = 'GOOGLEDA TUZATILDI'; });
+        r = await adm('PUT', '/api/reports/' + gd.id + '/doc', { blocks: gb }); ok(r.s === 409, 'Google Docs rejimida sayt ichida tahrir yopiq');
+        r = await adm('POST', '/api/reports/' + gd.id + '/gdoc/pdf'); ok(r.s === 200 && r.j.rec.status === 'Qoralama', 'Google Docs’dan PDF olindi');
+        pdf = await raw(adm, gd.id); const tg = require('path').join(require('os').tmpdir(), 'brl-g-' + gd.id + '.pdf'); require('fs').writeFileSync(tg, pdf.b);
+        let gt = ''; try { gt = require('child_process').execFileSync('pdftotext', ['-layout', tg, '-'], { encoding: 'utf8' }); } catch (e) { /* ixtiyoriy */ }
+        if (gt) ok(gt.indexOf('GOOGLEDA TUZATILDI') >= 0, 'PDF da Google Docs’dagi tuzatish bor');
+        r = await adm('POST', '/api/reports/' + gd.id + '/sign', { password: 'xato' }); ok(r.s === 403, 'Google rejimida ham parol so‘raladi');
+        r = await adm('POST', '/api/reports/' + gd.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 200 && r.j.rec.status === 'Imzolangan' && /drive\.google\.com\/file\//.test(r.j.rec.drive), 'imzolandi va PDF Google Drive’ga saqlandi: ' + r.j.rec.drive);
+        pdf = await raw(adm, gd.id); require('fs').writeFileSync(tg, pdf.b);
+        let gt2 = ''; try { gt2 = require('child_process').execFileSync('pdftotext', ['-layout', tg, '-'], { encoding: 'utf8' }); } catch (e) { /* ixtiyoriy */ }
+        if (gt2) { const pg2 = gt2.split('\f').filter(x => x.trim()).length, se2 = (gt2.match(/ELEKTRON IMZO/g) || []).length; ok(pg2 >= 1 && se2 === pg2 && gt2.indexOf('GOOGLEDA TUZATILDI') >= 0, 'Google PDF ning har bir betida QR muhri (' + se2 + '/' + pg2 + ')'); }
+        const gv = await fetch(base + '/api/repverify/' + gd.id).then(x => x.json()); ok(gv.ok && gv.intact && gv.match && gv.drive, 'QR tekshiruvi: Google rejimidagi hujjat haqiqiy');
+        let pr2 = await fetch(base + '/verify/' + gd.id + '/pdf?h=' + gv.code); const pb2 = Buffer.from(await pr2.arrayBuffer()); ok(pr2.status === 200 && pb2.slice(0, 5).toString() === '%PDF-', 'QR orqali imzolangan PDF ochiladi');
+        pr2 = await fetch(base + '/verify/' + gd.id + '/pdf?h=0000000000000000'); ok(pr2.status === 403, 'nazorat kodisiz PDF ochilmaydi');
+        r = await adm('POST', '/api/reports/' + gd.id + '/gdoc'); ok(r.s === 409, 'imzolangandan keyin Google Docs ochib bo‘lmaydi');
+        r = await adm('GET', '/api/google/connect'); ok(r.s === 409 || r.s === 302 || r.s === 200, 'Google ulash so‘rovi javob beradi');
+        r = await fetch(base + '/api/google/callback?code=x&state=yo‘q', { redirect: 'manual' }); ok([401, 400].indexOf(r.status) >= 0, 'Google callback kirishsiz/noto‘g‘ri state rad etiladi');
       }
       const made = await require('../server.js').reportLoop(); const na2 = (await adm('GET', '/api/reports')).j.list.length; ok(na2 >= na, 'avtomatik tsikl xatosiz ishladi');
       r = await adm('POST', '/api/settings', { rep: { co: { name: 'BARLOS MChJ', stir: '123456789' }, own: { charter: 5e9, retained: 2e8 }, rate: { mgmt: 1.5, custody: 0.05, success: 10, hurdle: 0, profitTax: 15, divTax: 5, vat: 12, minOwn: 5, limit: 40, days: 365 }, tax: { vatPayer: 'Tekshiring', vatExempt: 'Tekshiring' } } }); ok(r.s === 200, 'hisobot sozlamalari saqlandi');
@@ -594,7 +619,7 @@ const srv = app.listen(0, async () => {
     /* ===== Omonat foizi signali: noto'g'ri yil (0026) bilan boshlanish sanasi ===== */
     { const stA = (await adm('GET', '/api/state')).j, uzId = stA.assets.filter(a => a.sym === 'UZS')[0].id, a4 = (await cl4('GET', '/api/state')).j.accounts[0].id, DAY = 864e5;
       const iso = ms => new Date(ms + 5 * 36e5).toISOString().slice(0, 10), T0 = Date.now();
-      const d11 = new Date(T0 - 11 * DAY), ann = new Date(Date.UTC(d11.getUTCFullYear(), d11.getUTCMonth() - 9, d11.getUTCDate())), annIso = ann.toISOString().slice(0, 10), bad = annIso.replace(/^20/, '00');
+      const d11 = new Date(iso(T0 - 11 * DAY) + 'T00:00:00Z'), ann = new Date(Date.UTC(d11.getUTCFullYear(), d11.getUTCMonth() - 9, d11.getUTCDate())), annIso = ann.toISOString().slice(0, 10), bad = annIso.replace(/^20/, '00');
       r = await adm('POST', '/api/assets', { sym: 'OMNT', name: 'Sinov omonat', group: 'omonat', curr: 'UZS', price: 1, rate: 18, dpay: 'monthly', dstart: bad }); ok(r.s === 200, 'omonat aktiv yaratildi: ' + JSON.stringify(r.j));
       let om = (await adm('GET', '/api/state')).j.assets.filter(a => a.sym === 'OMNT')[0]; ok(om.dstart === annIso, 'yil 0026 -> 2026 avtomatik to‘g‘rilandi: ' + om.dstart + ' / ' + bad);
       r = await adm('POST', '/api/assets', { id: om.id, sym: 'OMNT', name: 'Sinov omonat', group: 'omonat', curr: 'UZS', price: 1, rate: 18, dpay: 'monthly', dstart: '1850-01-01' }); ok(r.s === 400, 'yil 1850 rad etiladi');

@@ -279,6 +279,7 @@ function writeFile(rec, buf) { fs.writeFileSync(path.join(dir(), rec.file), buf)
 async function saveDraft(id, blocks, by) {
   const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
   if (rec.status !== 'Qoralama') throw bad('Imzolangan hujjatni o‘zgartirib bo‘lmaydi. Yangi versiya tayyorlang.', 409);
+  if (rec.gdoc) throw bad('Bu hujjat Google Docs’da tahrirlanmoqda — o‘zgartirishlarni o‘sha yerda qiling.', 409);
   let clean; try { clean = DP.cleanBlocks(blocks); } catch (e) { throw bad(e.message); }
   d.blocks = clean; db.put('repdoc', d);
   writeFile(rec, await DP.render(d.blocks, d.meta, draftOpts)); rec.edited = { by: by || '', t: Date.now() }; rec.t = Date.now(); db.put('reports', rec); return rec;
@@ -287,9 +288,29 @@ async function saveDraft(id, blocks, by) {
 async function sign(id, user, baseUrl) {
   const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
   if (rec.status !== 'Qoralama') throw bad('Hujjat allaqachon imzolangan.', 409);
-  const code = contentHash(d), at = Date.now(), url = String(baseUrl).replace(/\/$/, '') + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
-  const buf = await DP.render(d.blocks, d.meta, { reserve: true, sign: { name: user.name || user.email, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url } });
-  writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', signed: { by: user.name || user.email, uid: user.id, t: at, code, url }, t: at }); db.put('reports', rec); return rec;
+  const base = String(baseUrl).replace(/\/$/, ''), at = Date.now(), who = user.name || user.email;
+  if (rec.gdoc) {                                   /* Google Docs rejimi: Doc -> PDF -> QR har betga -> Drive */
+    const G = require('./google'), raw = await G.exportPdf(rec.gdoc.id), code = sha(raw), url = base + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
+    const buf = await require('./stamp').stampPdf(raw, { name: who, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url });
+    const up = await G.uploadPdf(rec.id + ' · ' + rec.title + (rec.ver > 1 ? ' · v' + rec.ver : '') + '.pdf', buf);   /* Drive'ga yuklanmasa — hujjat imzolanmaydi */
+    writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', drive: up, signed: { by: who, uid: user.id, t: at, code, url, src: 'google' }, t: at }); db.put('reports', rec); return rec;
+  }
+  const code = contentHash(d), url = base + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
+  const buf = await DP.render(d.blocks, d.meta, { reserve: true, sign: { name: who, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url } });
+  writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', signed: { by: who, uid: user.id, t: at, code, url }, t: at }); db.put('reports', rec); return rec;
+}
+/* Google Docs'da tahrirlash: hujjat bir marta yaratiladi (keyin shu Doc ishlatiladi) */
+async function gdocOpen(id) {
+  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
+  if (rec.status !== 'Qoralama') throw bad('Imzolangan hujjatni o‘zgartirib bo‘lmaydi.', 409);
+  if (!rec.gdoc) { const doc = await require('./google').createDoc(rec.id + ' · ' + rec.title, d.blocks, d.meta); rec.gdoc = doc; db.put('reports', rec); }
+  return rec;
+}
+/* "Saqlash va PDF qilish": Google Docs'dagi hozirgi holatdan PDF olinadi (ko'rib chiqish uchun) */
+async function gdocPdf(id, by) {
+  const rec = db.get('reports', id); if (!rec || !rec.gdoc) throw bad('Avval Google Docs hujjatini oching.', 409);
+  if (rec.status !== 'Qoralama') throw bad('Hujjat allaqachon imzolangan.', 409);
+  writeFile(rec, await require('./google').exportPdf(rec.gdoc.id)); rec.edited = { by: by || '', t: Date.now() }; rec.t = Date.now(); db.put('reports', rec); return rec;
 }
 function removeDraft(id) {
   const rec = db.get('reports', id); if (!rec) throw bad('Hujjat topilmadi.', 404); if (rec.status !== 'Qoralama') throw bad('Faqat qoralamani o‘chirish mumkin.', 409);
@@ -300,8 +321,8 @@ function removeDraft(id) {
 function verifyInfo(id, h) {
   const rec = db.get('reports', id); if (!rec || rec.status !== 'Imzolangan' || !rec.signed) return { ok: false };
   let fileOk = false; try { fileOk = sha(fs.readFileSync(path.join(dir(), rec.file))).slice(0, 16) === rec.hash; } catch (e) { /* fayl yo'q */ }
-  const d = db.get('repdoc', id), same = d ? contentHash(d) === rec.signed.code : false;
-  return { ok: true, id: rec.id, kind: rec.kind, ref: rec.ref, ver: rec.ver, signedBy: rec.signed.by, signedAt: rec.signed.t, code: rec.signed.code.slice(0, 16), match: !h || h === rec.signed.code.slice(0, 16), intact: fileOk && same };
+  const d = db.get('repdoc', id), same = rec.signed.src === 'google' ? true : (d ? contentHash(d) === rec.signed.code : false);
+  return { ok: true, id: rec.id, kind: rec.kind, ref: rec.ref, ver: rec.ver, signedBy: rec.signed.by, signedAt: rec.signed.t, code: rec.signed.code.slice(0, 16), match: !h || h === rec.signed.code.slice(0, 16), intact: fileOk && same, drive: rec.drive ? rec.drive.link : '' };
 }
 /* kind: oylik|chorak|yillik (mijoz, accId kerak) yoki napp|soliq (admin) */
 async function generate(S, st, kind, ref, accId, opt) {
@@ -339,4 +360,4 @@ function listFor(user, accIds) {
   return all.filter(r => r.scope === 'client' && isFinal(r) && accIds.indexOf(r.accId) >= 0);   /* mijoz faqat imzolangan hisobotni ko'radi */
 }
 function fileOf(rec) { return path.join(dir(), rec.file); }
-module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, isFinal, saveDraft, sign, removeDraft, verifyInfo, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };
+module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, isFinal, saveDraft, sign, gdocOpen, gdocPdf, removeDraft, verifyInfo, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };
