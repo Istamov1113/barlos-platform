@@ -27,3 +27,7 @@ th.sortable:hover{color:var(--ink)}
 .sep{height:1px;background:var(--line);margin:4px 0}
 @media (max-width:820px){.nav button{font-size:10px}.nav{overflow-x:auto}.nav button{min-width:58px}}
 .mbrand{display:none!important}
+
+/* 2.19.0: holat belgilari */
+.pill.p-g{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.pill.p-r{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}

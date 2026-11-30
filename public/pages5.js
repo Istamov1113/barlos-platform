@@ -19,7 +19,7 @@
   function curAid() { return ST.f.am_aid || defAid(W.kind); }
   function accList() { return D().accounts.filter(function (a) { return !a.archived; }); }
 
-  B.amalOpen = function (accId, kind) { W.open = true; W.kind = kind || ''; W.plan = null; W.sel = {}; if (accId) W.sel[accId] = true; ['am_aid', 'am_total', 'am_price', 'am_fee', 'am_note', 'am_t', 'am_settle', 'am_itype'].forEach(function (k) { delete ST.f[k]; }); ST.page = 'amal'; };
+  B.amalOpen = function (accId, kind) { W.open = true; W.kind = kind || ''; W.plan = null; W.sel = {}; if (accId) W.sel[accId] = true; ['am_aid', 'am_total', 'am_price', 'am_fee', 'am_feeAsset', 'am_note', 'am_t', 'am_settle', 'am_itype'].forEach(function (k) { delete ST.f[k]; }); ST.page = 'amal'; };
   B.acts.amalopen = function (el) { B.amalOpen(el.getAttribute('data-a') || '', el.getAttribute('data-k') || ''); };
   B.acts.amalclose = function () { W.open = false; W.plan = null; };
   B.acts.amkind = function (el) { W.kind = el.getAttribute('data-v'); W.plan = null; delete ST.f.am_aid; delete ST.f.am_price; };
@@ -34,14 +34,14 @@
     var ids = Object.keys(W.sel).filter(function (k) { return W.sel[k]; }), x = assets().filter(function (a) { return a.id === curAid(); })[0];
     var price = ST.f.am_price != null && ST.f.am_price !== '' ? ST.f.am_price : (x && x.group !== 'naqd' ? x.price : 1);
     var t = ST.f.am_t ? new Date(ST.f.am_t).getTime() : undefined;
-    return { kind: W.kind, accs: ids, aid: curAid(), total: ST.f.am_total, price: price, t: t, fee: ST.f.am_fee, settle: ST.f.am_settle || undefined, note: ST.f.am_note, itype: ST.f.am_itype || 'FOIZ' };
+    return { kind: W.kind, accs: ids, aid: curAid(), total: ST.f.am_total, price: price, t: t, fee: ST.f.am_fee, feeAsset: ST.f.am_feeAsset || undefined, settle: ST.f.am_settle || undefined, note: ST.f.am_note, itype: ST.f.am_itype || 'FOIZ' };
   }
   B.acts.ampreview = function () {
     return B.api('POST', '/api/amal/preview', body()).then(function (r) { W.plan = r; B.rerender(); }).catch(function (e) { W.plan = null; B.toast ? B.toast(e.message, true) : alert(e.message); B.rerender(); });
   };
   B.acts.amrun = function () {
     var b = body();
-    return B.run(B.api('POST', '/api/amal', b), 'Amal bajarildi').then(function () { W.open = false; W.kind = ''; W.plan = null; W.sel = {}; ['am_total', 'am_fee', 'am_note', 'am_t'].forEach(function (k) { delete ST.f[k]; }); B.rerender(); });
+    return B.run(B.api('POST', '/api/amal', b), 'Amal bajarildi').then(function () { W.open = false; W.kind = ''; W.plan = null; W.sel = {}; ['am_total', 'am_fee', 'am_feeAsset', 'am_note', 'am_t'].forEach(function (k) { delete ST.f[k]; }); B.rerender(); });
   };
 
   function step(n, title, inner) { return '<div class="stack" style="gap:8px"><div class="row" style="gap:8px;align-items:center"><span class="pill p-b">' + n + '</span><b>' + title + '</b></div>' + inner + '</div>'; }
@@ -65,8 +65,13 @@
     var grid = fld(cash ? 'Qaysi pul' : 'Aktiv', sel('am_aid', opts, curAid())) + fld('Jami miqdor' + (x ? ' (' + esc(x.sym) + ')' : ''), '<input type="number" step="any" min="0"' + bind('am_total') + '>');
     if (k === 'buy' || k === 'sell') grid += fld('Narx (' + (x ? x.curr : '') + ')', '<input type="number" step="any" min="0" data-bind="am_price" value="' + esc(price) + '">');
     if (k === 'inc') grid += fld('Turi', sel('am_itype', [['FOIZ', 'Foiz'], ['DIVIDEND', 'Dividend'], ['KUPON', 'Kupon']], ST.f.am_itype || 'FOIZ'));
+    if ((k === 'buy' || k === 'sell') && x) {
+      var vn = Core.venueOf(x), fc = Core.feeCfg(B.S(), vn), dcur = Core.feeCur(B.S(), x, k === 'buy' ? 'BUY' : 'SELL', vn), curNm = { UZS: 'so‘m (UZS)', USD: 'dollar (USD)', USDT: 'USDT' };
+      var fo = [['', 'Birjaning odatiy valyutasi: ' + (dcur === x.sym ? x.sym + ' (aktivning o‘zida)' : (curNm[dcur] || dcur))], ['UZS', 'So‘m (UZS)'], ['USD', 'Dollar (USD)'], ['USDT', 'USDT'], [x.sym, x.sym + ' (aktivning o‘zida)']];
+      grid += fld('Jami komissiya (bo‘sh = avtomatik, ' + esc(vn) + ': ' + fc.rate + '%)', '<input type="number" step="any" min="0"' + bind('am_fee') + '>') + fld('Komissiya valyutasi', sel('am_feeAsset', fo, ST.f.am_feeAsset || ''));
+    }
     grid += fld('Sana va vaqt (bo‘sh = hozir)', '<input type="datetime-local"' + bind('am_t', '') + '>');
-    var more = '<details><summary class="muted">Qo‘shimcha (odatda kerak emas)</summary><div class="form-grid" style="margin-top:8px">' + fld('Komissiya (bo‘sh = avtomatik)', '<input type="number" step="any" min="0"' + bind('am_fee') + '>') + fld('Izoh', '<input type="text"' + bind('am_note') + '>') +
+    var more = '<details><summary class="muted">Qo‘shimcha (odatda kerak emas)</summary><div class="form-grid" style="margin-top:8px">' + fld('Izoh', '<input type="text"' + bind('am_note') + '>') +
       ((k === 'buy' || k === 'sell' || k === 'inc') ? fld('Qaysi naqddan hisob-kitob', sel('am_settle', [['', 'Avtomatik']].concat(D().assets.filter(function (a) { return a.group === 'naqd' && !a.archived; }).map(function (a) { return [a.id, a.sym]; })), ST.f.am_settle || '')) : '') + '</div></details>';
     h += step(3, 'Raqamlar', '<div class="form-grid">' + grid + '</div>' + more);
     /* 4-qadam */

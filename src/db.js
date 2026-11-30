@@ -34,6 +34,7 @@ const Q = {
   get(coll, id) { const r = st.getDoc.get(coll, id); return r ? JSON.parse(r.json) : null; },
   all(coll) { return st.allDocs.all(coll).map(r => JSON.parse(r.json)); },
   put(coll, obj, quiet) { st.putDoc.run(coll, obj.id, JSON.stringify(obj), Date.now()); if (!quiet) bump(); return obj; },
+  del(coll, id) { db.prepare('DELETE FROM docs WHERE coll=? AND id=?').run(coll, id); bump(); },
   seq(name) { const n = +((st.getMeta.get('seq_' + name) || {}).v || 0) + 1; st.putMeta.run('seq_' + name, String(n)); return n; },
   tx(fn) {
     db.exec('BEGIN IMMEDIATE');
