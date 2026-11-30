@@ -79,7 +79,7 @@ function accountPeriod(S, acc, per, cfg, meta) {
       const pre = Core.position(Object.assign({}, S, { tx: S.tx.filter(q => q.acc === acc.id && q.status === 'Bajarildi' && q.t < t.t) }), acc.id).avg[x.id];
       if (pre != null) r.realized += (t.price - pre) * t.amount * fx; r.sells += t.amount * t.price * fx;
     } else if (t.type === 'BUY') r.buys += t.amount * t.price * fx;
-    if (t.fee) { const inKind = t.feeAsset && t.feeAsset === x.sym; r.brokerage += inKind ? t.fee * (t.price || x.price || 1) * fx : t.fee * (t.feeAsset === 'UZS' ? 1 : fxU(S)); }
+    if (t.fee) { const fs2 = Core.feeSplit(S, t, x, am); r.brokerage += fs2.feeIn ? fs2.feeIn * (t.price || x.price || 1) * fx : fs2.feeUzs; }
   });
   const days = dnum(per.to) - dnum(per.from) + 1, net = r.dep - r.wd, income = r.div + r.omInt + r.coupon;
   r.days = days; r.net = net; r.income = income;
@@ -102,56 +102,17 @@ function methodOf(x) { return { kripto: 'Birja narxi (Binance/Bitget)', xalqaro:
 function typeF1(x) { return { milliy: 'Aksiya (listingdagi)', xalqaro: 'Aksiya (listingdagi)', obligatsiya: 'Korporativ obligatsiya', omonat: 'Pul mablag‘i', naqd: 'Pul mablag‘i' }[x.group] || 'Boshqa'; }
 
 /* ---------- PDF yordamchilari ---------- */
-let PDFDocument = null;
-function pdfkit() { if (!PDFDocument) { try { PDFDocument = require('pdfkit'); } catch (e) { throw new Error('PDF uchun "pdfkit" o‘rnatilmagan: serverda "npm install" ni ishga tushiring.'); } } return PDFDocument; }
-const FD = path.join(__dirname, '..', 'assets', 'fonts'), LOGO = path.join(__dirname, '..', 'public', 'logo.jpg');
+const DP = require('./docpdf');
 const GOLD = '#B8902E', INK = '#15120B', MUTED = '#6B6350', LINE = '#D9D2BF', BAND = '#F6F1E3', RED = '#A3281F', GREEN = '#1B7A4B';
 const nf = (v, d) => { if (v == null || !isFinite(v)) return '—'; const s = Math.abs(v).toFixed(d == null ? 0 : d), p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (v < 0 && +s !== 0 ? '−' : '') + p.join('.'); };
 const pc = (v, d) => v == null || !isFinite(v) ? '—' : nf(v * 100, d == null ? 2 : d) + '%';
 const qx = (x, v) => (x.group === 'omonat' || x.group === 'naqd' || x.group === 'obligatsiya') ? (v == null ? '—' : nf(v, 2).replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '')) : qf(v);
 const qf = v => { if (v == null) return '—'; let s = (+v).toFixed(8); s = s.replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, ''); const p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return p.join('.'); };
 
-function newDoc(meta) {
-  const PD = pdfkit(), doc = new PD({ size: 'A4', margin: 40, bufferPages: true, info: { Title: meta.title, Author: meta.author || 'BARLOS', Subject: meta.subject || '', Creator: 'BARLOS' } });
-  doc.registerFont('R', path.join(FD, 'DejaVuSans.ttf')); doc.registerFont('B', path.join(FD, 'DejaVuSans-Bold.ttf')); doc.font('R').fontSize(9).fillColor(INK);
-  doc._m = meta; return doc;
-}
-function header(doc, title, sub) {
-  const w = doc.page.width - 80; try { doc.image(LOGO, 40, 34, { width: 34, height: 34 }); } catch (e) { /* logotip ixtiyoriy */ }
-  doc.font('B').fontSize(15).fillColor(GOLD).text('BARLOS', 82, 36, { characterSpacing: 2 }); doc.font('R').fontSize(8).fillColor(MUTED).text(doc._m.co && doc._m.co !== 'BARLOS' ? doc._m.co : 'Investitsiya aktivlarining ishonchli boshqaruvchisi', 82, 54);
-  doc.moveTo(40, 78).lineTo(40 + w, 78).lineWidth(1.2).strokeColor(GOLD).stroke();
-  doc.font('B').fontSize(14).fillColor(INK).text(title, 40, 90, { width: w }); if (sub) doc.font('R').fontSize(9).fillColor(MUTED).text(sub, 40, doc.y + 2, { width: w });
-  doc.moveDown(0.8); doc.fillColor(INK);
-}
-function h2(doc, t) { ensure(doc, 60); doc.moveDown(0.6); doc.font('B').fontSize(11).fillColor(GOLD).text(t, 40); doc.moveTo(40, doc.y + 1).lineTo(doc.page.width - 40, doc.y + 1).lineWidth(0.5).strokeColor(LINE).stroke(); doc.moveDown(0.4); doc.font('R').fontSize(9).fillColor(INK); }
-function note(doc, t, col) { ensure(doc, 30); doc.font('R').fontSize(8).fillColor(col || MUTED).text(t, 40, doc.y + 2, { width: doc.page.width - 80 }); doc.fillColor(INK).fontSize(9); doc.moveDown(0.3); }
-function ensure(doc, h) { if (doc.y + h > doc.page.height - 56) { doc.addPage(); doc.y = 46; } }
-/* jadval: cols=[{h, w (nisbiy), a:'l'|'r'|'c'}], rows=[[...]] yoki {cells, b:true, shade:true, color} */
-function table(doc, cols, rows, opt) {
-  opt = opt || {}; const W = doc.page.width - 80, tot = cols.reduce((s, c) => s + (c.w || 1), 0), xs = []; let x = 40; const ws = cols.map(c => (c.w || 1) / tot * W); ws.forEach(w => { xs.push(x); x += w; });
-  const fs = opt.fs || 8, pad = 3;
-  const drawRow = (cells, o) => {
-    o = o || {}; doc.font(o.b ? 'B' : 'R').fontSize(fs);
-    let h = 0; cells.forEach((c, i) => { const hh = doc.heightOfString(String(c == null ? '' : c), { width: ws[i] - pad * 2 }); if (hh > h) h = hh; }); h += pad * 2;
-    if (doc.y + h > doc.page.height - 56) { doc.addPage(); doc.y = 46; if (!o.head) drawRow(cols.map(c => c.h), { head: true, b: true }); doc.font(o.b ? 'B' : 'R').fontSize(fs); }
-    const y = doc.y; if (o.head) doc.rect(40, y, W, h).fill(INK); else if (o.shade) doc.rect(40, y, W, h).fill(BAND);
-    cells.forEach((c, i) => { doc.fillColor(o.head ? '#FFFFFF' : (o.color || INK)).text(String(c == null ? '' : c), xs[i] + pad, y + pad, { width: ws[i] - pad * 2, align: (cols[i].a === 'r' ? 'right' : cols[i].a === 'c' ? 'center' : 'left') }); });
-    doc.y = y + h; if (!o.head) doc.moveTo(40, doc.y).lineTo(40 + W, doc.y).lineWidth(0.3).strokeColor(LINE).stroke(); doc.fillColor(INK);
-  };
-  drawRow(cols.map(c => c.h), { head: true, b: true });
-  rows.forEach(r => { if (Array.isArray(r)) drawRow(r); else drawRow(r.cells, r); });
-  doc.font('R').fontSize(9); doc.y += 4;
-}
-function kv(doc, pairs, w1) { pairs.forEach(p => { ensure(doc, 14); const y = doc.y; doc.font('R').fontSize(9).fillColor(MUTED).text(p[0], 40, y, { width: w1 || 230 }); doc.font('B').fillColor(p[2] || INK).text(String(p[1]), 40 + (w1 || 230), y, { width: doc.page.width - 80 - (w1 || 230) }); doc.y = Math.max(doc.y, y + 12); }); doc.font('R').fillColor(INK); doc.moveDown(0.3); }
-function signLine(doc, who) { ensure(doc, 50); doc.moveDown(1.2); const y = doc.y; who.forEach((w, i) => { const x = 40 + i * 250; doc.moveTo(x, y + 14).lineTo(x + 170, y + 14).lineWidth(0.5).strokeColor(MUTED).stroke(); doc.font('R').fontSize(8).fillColor(MUTED).text(w, x, y + 17); }); doc.y = y + 34; doc.fillColor(INK).fontSize(9); }
-function finish(doc, cfgNote) {
-  return new Promise((resolve, reject) => {
-    const chunks = []; doc.on('data', c => chunks.push(c)); doc.on('end', () => resolve(Buffer.concat(chunks))); doc.on('error', reject);
-    const rg = doc.bufferedPageRange(), n = rg.count;
-    for (let i = 0; i < n; i++) { doc.switchToPage(rg.start + i); doc.page.margins.bottom = 0; doc.font('R').fontSize(7.5).fillColor(MUTED); doc.text('BARLOS avtomatik hisoboti · ' + (doc._m.stamp || '') + (cfgNote ? ' · ' + cfgNote : ''), 40, doc.page.height - 34, { width: doc.page.width - 160, lineBreak: false }); doc.text((i + 1) + ' / ' + n, doc.page.width - 100, doc.page.height - 34, { width: 60, align: 'right', lineBreak: false }); }
-    doc.end();
-  });
-}
+const { newDoc, header, h2, note, table, kv, signLine, finish } = DP;
+/* Hisobot qoralama ko'rinishda chiziladi (QORALAMA belgisi + imzo muhri uchun joy); bloklar tahrir uchun saqlanadi */
+const draftOpts = { reserve: true, draft: true };
+async function seal(doc) { return { blocks: doc.blocks, meta: doc._m, buf: await DP.render(doc.blocks, doc._m, draftOpts) }; }
 
 /* ---------- mijoz hisobotlari ---------- */
 function bridgeRows(r) {
@@ -228,7 +189,7 @@ async function clientDoc(S, acc, kind, ref, cfg, stamp, owner) {
   estNote(doc, meta);
   note(doc, 'Hisobotni olgan kundan boshlab shartnomadagi muddat ichida e‘tiroz bildirilmasa, hisobot tasdiqlangan hisoblanadi (shartnoma 6.7-band). Bu hisobot avtomatik tayyorlangan, daromad kafolatlanmaydi.');
   signLine(doc, ['Boshqaruvchi: ' + (cfg.co.head || '____________') + '   M.O‘.', 'Sana: ' + dmy(dstr(Date.now()))]);
-  return { buf: await finish(doc), r };
+  return Object.assign({ r }, await seal(doc));
 }
 
 /* ---------- admin hujjatlari ---------- */
@@ -270,7 +231,7 @@ async function nappDoc(S, ref, cfg, stamp) {
   table(doc, [{ h: 'Jamlanma', w: 2 }, { h: 'Soni', w: 1, a: 'r' }], Object.keys(cntS).map(k => [k, cntS[k]]));
   estNote(doc, meta);
   signLine(doc, ['Rahbar: ' + (cfg.co.head || '____________') + '   M.O‘.', 'Bosh buxgalter: ' + (cfg.co.accountant || '____________')]);
-  return { buf: await finish(doc), avgAll, own };
+  return Object.assign({ avgAll, own }, await seal(doc));
 }
 async function soliqDoc(S, ref, cfg, stamp) {
   const per = periodOf('soliq', ref), meta = {}, accs = clientAccounts(S), doc = newDoc({ title: 'Soliq uchun hisobot · ' + per.label, stamp, co: cfg.co.name });
@@ -294,16 +255,53 @@ async function soliqDoc(S, ref, cfg, stamp) {
   table(doc, [{ h: 'Hisobot / soliq', w: 2.2 }, { h: 'Davr', w: 1 }, { h: 'Muddat', w: 2.6 }, { h: 'Asos', w: 2.2 }, { h: 'Holat', w: 1 }], [['Yillik moliyaviy hisobot', 'Yillik', 'Hisobot yilidan keyingi 15-fevralgacha (umumiy qoida)', 'IMV buyrug‘i 08.10.2024 № 181', 'Tekshirish'], ['Choraklik moliyaviy hisobot', 'Chorak', 'Nizomdagi muddat bo‘yicha', 'IMV buyrug‘i 08.10.2024 № 181', 'Tekshirish'], ['Foyda solig‘i hisob-kitobi', 'Soliq kodeksi', 'Soliq kodeksi bo‘yicha', 'Soliq kodeksi', 'Tekshirish'], ['QQS hisoboti (to‘lovchi bo‘lsa)', 'Soliq kodeksi', 'Soliq kodeksi bo‘yicha', 'Soliq kodeksi', 'Tekshirish'], ['Shartnoma kesimida alohida hisob', 'Doimiy', '—', 'Soliq kodeksi (ishonchli boshqaruv)', 'Tasdiqlangan']]);
   estNote(doc, meta);
   signLine(doc, ['Rahbar: ' + (cfg.co.head || '____________') + '   M.O‘.', 'Bosh buxgalter: ' + (cfg.co.accountant || '____________')]);
-  return { buf: await finish(doc) };
+  return await seal(doc);
 }
 
 /* ---------- saqlash va jadval ---------- */
 function exists(scope, kind, ref, accId) { return db.all('reports').some(r => r.scope === scope && r.kind === kind && r.ref === ref && (accId ? r.accId === accId : true)); }
-function store(meta, buf) {
+/* doc ({meta, blocks}) berilsa — qoralama (admin tahrirlaydi, imzolaydi); berilmasa — tayyor hujjat (buxgalteriya) */
+function store(meta, buf, doc) {
   const prev = db.all('reports').filter(r => r.scope === meta.scope && r.kind === meta.kind && r.ref === meta.ref && (r.accId || '') === (meta.accId || '')), id = 'R' + (100000 + db.seq('rep')), file = id + '.pdf';
   fs.writeFileSync(path.join(dir(), file), buf);
   const rec = Object.assign({}, meta, { id, file, size: buf.length, t: Date.now(), ver: prev.length + 1, hash: crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16) });
+  if (doc) { rec.status = 'Qoralama'; db.put('repdoc', { id, meta: doc.meta, blocks: doc.blocks }); }
   db.put('reports', rec); return rec;
+}
+const isFinal = r => r.status !== 'Qoralama';           /* statusi yo'q eski hujjatlar ham tayyor hisoblanadi */
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const contentHash = d => sha(JSON.stringify({ m: d.meta, b: d.blocks }));
+function bad(m, code) { const e = new Error(m); e.http = code || 400; return e; }
+const dtStr = ms => dmy(dstr(ms)) + ' ' + new Date(ms + TZ).toISOString().slice(11, 16);
+function writeFile(rec, buf) { fs.writeFileSync(path.join(dir(), rec.file), buf); rec.size = buf.length; rec.hash = sha(buf).slice(0, 16); }
+
+/* Admin tuzatgan hujjatni saqlash: tarkib tekshiriladi va PDF avtomatik qayta yaratiladi */
+async function saveDraft(id, blocks, by) {
+  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
+  if (rec.status !== 'Qoralama') throw bad('Imzolangan hujjatni o‘zgartirib bo‘lmaydi. Yangi versiya tayyorlang.', 409);
+  let clean; try { clean = DP.cleanBlocks(blocks); } catch (e) { throw bad(e.message); }
+  d.blocks = clean; db.put('repdoc', d);
+  writeFile(rec, await DP.render(d.blocks, d.meta, draftOpts)); rec.edited = { by: by || '', t: Date.now() }; rec.t = Date.now(); db.put('reports', rec); return rec;
+}
+/* Imzolash: har bir betga QR kod va elektron imzo muhri qo'yiladi, hujjat qulflanadi */
+async function sign(id, user, baseUrl) {
+  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
+  if (rec.status !== 'Qoralama') throw bad('Hujjat allaqachon imzolangan.', 409);
+  const code = contentHash(d), at = Date.now(), url = String(baseUrl).replace(/\/$/, '') + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
+  const buf = await DP.render(d.blocks, d.meta, { reserve: true, sign: { name: user.name || user.email, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url } });
+  writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', signed: { by: user.name || user.email, uid: user.id, t: at, code, url }, t: at }); db.put('reports', rec); return rec;
+}
+function removeDraft(id) {
+  const rec = db.get('reports', id); if (!rec) throw bad('Hujjat topilmadi.', 404); if (rec.status !== 'Qoralama') throw bad('Faqat qoralamani o‘chirish mumkin.', 409);
+  try { fs.unlinkSync(path.join(dir(), rec.file)); } catch (e) { /* allaqachon yo'q */ }
+  db.del('repdoc', id); db.del('reports', id); return rec;
+}
+/* ommaviy tekshiruv: QR kod ochadigan sahifa uchun ma'lumot (mijoz ismi va summalar ko'rsatilmaydi) */
+function verifyInfo(id, h) {
+  const rec = db.get('reports', id); if (!rec || rec.status !== 'Imzolangan' || !rec.signed) return { ok: false };
+  let fileOk = false; try { fileOk = sha(fs.readFileSync(path.join(dir(), rec.file))).slice(0, 16) === rec.hash; } catch (e) { /* fayl yo'q */ }
+  const d = db.get('repdoc', id), same = d ? contentHash(d) === rec.signed.code : false;
+  return { ok: true, id: rec.id, kind: rec.kind, ref: rec.ref, ver: rec.ver, signedBy: rec.signed.by, signedAt: rec.signed.t, code: rec.signed.code.slice(0, 16), match: !h || h === rec.signed.code.slice(0, 16), intact: fileOk && same };
 }
 /* kind: oylik|chorak|yillik (mijoz, accId kerak) yoki napp|soliq (admin) */
 async function generate(S, st, kind, ref, accId, opt) {
@@ -312,12 +310,12 @@ async function generate(S, st, kind, ref, accId, opt) {
   if (kind === 'napp' || kind === 'soliq') {
     if (!opt.force && exists('admin', kind, ref)) return null;
     const per = periodOf(kind, ref), out = kind === 'napp' ? await nappDoc(S, ref, cfg, stamp) : await soliqDoc(S, ref, cfg, stamp);
-    return store({ scope: 'admin', kind, ref, accId: '', uid: '', name: '', title: (kind === 'napp' ? 'NAPPga hisobot' : 'Soliq organiga hisob') + ' · ' + per.label }, out.buf);
+    return store({ scope: 'admin', kind, ref, accId: '', uid: '', name: '', title: (kind === 'napp' ? 'NAPPga hisobot' : 'Soliq organiga hisob') + ' · ' + per.label }, out.buf, out);
   }
   const acc = S.accounts.filter(a => a.id === accId)[0]; if (!acc) throw new Error('Hisob topilmadi.');
   if (!opt.force && exists('client', kind, ref, accId)) return null;
   const per = periodOf(kind, ref), owner = acc.owner || acc.uid, out = await clientDoc(S, acc, kind, ref, cfg, stamp, owner);
-  return store({ scope: 'client', kind, ref, accId, uid: acc.uid, name: owner, title: { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot va soliq ma’lumotnomasi' }[kind] + ' · ' + per.label }, out.buf);
+  return store({ scope: 'client', kind, ref, accId, uid: acc.uid, name: owner, title: { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot va soliq ma’lumotnomasi' }[kind] + ' · ' + per.label }, out.buf, out);
 }
 /* hisob shu davrda mavjud bo'lganmi (davr oxirigacha tranzaksiya bor) */
 const hadActivity = (S, accId, to) => S.tx.some(t => t.acc === accId && t.status === 'Bajarildi' && t.t <= endMs(to));
@@ -337,8 +335,8 @@ async function auto(S, st, now) {
 function listFor(user, accIds) {
   const all = db.all('reports').sort((a, b) => b.t - a.t);
   if (user.role === 'admin') return all;
-  if (user.role === 'operator') return all.filter(r => r.scope === 'client');
-  return all.filter(r => r.scope === 'client' && accIds.indexOf(r.accId) >= 0);
+  if (user.role === 'operator') return all.filter(r => r.scope === 'client' && isFinal(r));
+  return all.filter(r => r.scope === 'client' && isFinal(r) && accIds.indexOf(r.accId) >= 0);   /* mijoz faqat imzolangan hisobotni ko'radi */
 }
 function fileOf(rec) { return path.join(dir(), rec.file); }
-module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };
+module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, isFinal, saveDraft, sign, removeDraft, verifyInfo, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };

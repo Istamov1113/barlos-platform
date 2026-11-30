@@ -86,7 +86,7 @@ window.B = (function () {
 
   /* ---------- hisoblash keshi ---------- */
   var cacheS = null, vcache = {};
-  function S() { if (!cacheS) cacheS = { fx: D.settings.fx, assets: D.assets, accounts: D.accounts, tx: D.tx, stoch: D.stoch || {} }; return cacheS; }
+  function S() { if (!cacheS) cacheS = { fx: D.settings.fx, fees: D.settings.fees || {}, assets: D.assets, accounts: D.accounts, tx: D.tx, stoch: D.stoch || {} }; return cacheS; }
   function view(acc) { if (!vcache[acc.id]) vcache[acc.id] = Core.view(S(), acc); return vcache[acc.id]; }
   function isStaff() { return D && (D.me.role === 'admin' || D.me.role === 'operator'); }
   function isAdmin() { return D && D.me.role === 'admin'; }

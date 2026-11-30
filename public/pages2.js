@@ -596,16 +596,29 @@
   function repTable(list, showWho) {
     var ty = ST.rType || 'all'; var chips = '<div class="row" role="group">' + [['all', 'Hammasi'], ['oylik', 'Oylik'], ['chorak', 'Chorak'], ['yillik', 'Yillik'], ['napp', 'NAPP'], ['soliq', 'Soliq']].filter(function (c) { return c[0] === 'all' || list.some(function (r) { return r.kind === c[0]; }); }).map(function (c) { return '<button class="chip" data-act="rtype" data-v="' + c[0] + '" aria-pressed="' + (ty === c[0]) + '">' + c[1] + '</button>'; }).join('') + '</div>';
     if (ty !== 'all') list = list.filter(function (r) { return r.kind === ty; });
-    if (!list.length) return '<p class="muted">Hali hujjat yo‘q. Hisobotlar davr tugagach avtomatik tayyorlanadi.</p>';
-    return chips + '<div class="tw"><table style="min-width:560px"><thead><tr><th>Hujjat</th>' + (showWho ? '<th>Mijoz</th>' : '') + '<th>Tayyorlangan</th><th class="n">Hajmi</th><th></th></tr></thead><tbody>' + list.map(function (r) {
-      return '<tr><td><b>' + esc(r.title) + '</b>' + (r.ver > 1 ? ' <span class="st">v' + r.ver + '</span>' : '') + '</td>' + (showWho ? '<td>' + esc(r.name || '') + '</td>' : '') + '<td>' + fdt(r.t) + '</td><td class="n">' + Math.max(1, Math.round(r.size / 1024)) + ' KB</td><td class="n"><a class="btn small ghost" href="/api/reports/' + r.id + '/pdf" target="_blank" rel="noopener">Ko‘rish</a> <a class="btn small" href="/api/reports/' + r.id + '/pdf?dl=1" download>Yuklab olish</a></td></tr>';
+    if (!list.length) return '<p class="muted">Hali hujjat yo‘q. Hisobotlar davr tugagach avtomatik tayyorlanadi va imzolangach shu yerda ko‘rinadi.</p>';
+    var adm = B.isAdmin();
+    function state(r) {
+      if (r.status === 'Qoralama') return '<span class="pill p-w">Qoralama</span><div class="mini muted">' + (r.editedBy ? 'Tuzatgan: ' + esc(r.editedBy) : 'Tekshirilmagan') + '</div>';
+      if (r.legacy) return '<span class="pill p-a">Imzosiz (eski)</span>';
+      return '<span class="pill p-g">Imzolangan</span><div class="mini muted">' + esc(r.signedBy) + ' · ' + fdt(r.signedAt) + '</div>';
+    }
+    function acts(r) {
+      var v = '<a class="btn small ghost" href="/api/reports/' + r.id + '/pdf" target="_blank" rel="noopener">Ko‘rish</a> <a class="btn small ghost" href="/api/reports/' + r.id + '/pdf?dl=1" download>Yuklab olish</a>';
+      if (adm && r.status === 'Qoralama') v = '<button class="btn small" data-act="repedit" data-v="' + r.id + '">Tahrirlash va imzolash</button> ' + v + ' <button class="btn small ghost" data-act="repdel" data-v="' + r.id + '">O‘chirish</button>';
+      else if (adm && r.legacy && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += ' <button class="btn small ghost" data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '">Qayta tayyorlash</button>';
+      else if (adm && r.status === 'Imzolangan') v += ' <a class="btn small ghost" href="/verify/' + r.id + '?h=" target="_blank" rel="noopener">QR tekshiruv</a> <button class="btn small ghost" data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '" title="Yangi versiya qoralamasi">Yangi versiya</button>';
+      return v;
+    }
+    return chips + '<div class="tw"><table style="min-width:640px"><thead><tr><th>Hujjat</th>' + (showWho ? '<th>Mijoz</th>' : '') + '<th>Holati</th><th>Tayyorlangan</th><th class="n">Hajmi</th><th></th></tr></thead><tbody>' + list.map(function (r) {
+      return '<tr><td><b>' + esc(r.title) + '</b>' + (r.ver > 1 ? ' <span class="st">v' + r.ver + '</span>' : '') + '</td>' + (showWho ? '<td>' + esc(r.name || '') + '</td>' : '') + '<td>' + state(r) + '</td><td>' + fdt(r.t) + '</td><td class="n">' + Math.max(1, Math.round(r.size / 1024)) + ' KB</td><td class="n">' + acts(r) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
   function pageHujjat() {
     var R = repLoad(), me = D().me, admin = B.isAdmin(), h = '<div class="stack">';
     if (!R) return h + '<section class="card"><p class="sub">Yuklanmoqda…</p></section></div>';
     var admDocs = R.list.filter(function (r) { return r.scope === 'admin'; }), cl = R.list.filter(function (r) { return r.scope === 'client'; });
-    h += '<div class="notice" style="background:var(--accent-soft);color:var(--accent)">Hisobotlar avtomatik tayyorlanadi va PDF ko‘rinishida saqlanadi: oylik, har chorak va yillik. Eski hujjatlar o‘chirilmaydi.</div>';
+    h += '<div class="notice" style="background:var(--accent-soft);color:var(--accent)">Hisobotlar avtomatik tayyorlanadi (oylik, har chorak, yillik) va avval QORALAMA bo‘ladi. Siz tekshirib, kerak bo‘lsa saytning o‘zida tuzatasiz, so‘ng imzolaysiz — shundan keyingina mijozga ko‘rinadi. Eski hujjatlar o‘chirilmaydi.</div>';
     if (admin) {
       h += '<section class="card stack"><h2>Soliq va NAPP hujjatlari</h2><p class="sub">Har chorak tugagach avtomatik tayyorlanadi (NAPP: F1, F2, F8; soliq: F6 va mijoz daromadlari jamlanmasi). Faqat admin ko‘radi.</p>' + repTable(admDocs, false) + '</section>';
       var accs = D().accounts.filter(function (a) { return !a.archived; });
@@ -671,8 +684,24 @@
       return '<div class="stack">' + bar + z + '</div>';
     }
     return h.replace('<div class="stack">', '<div class="stack">' + bar) + '<section class="card stack"><h2>Dollar kursi</h2><form data-form="sys" class="stack"><div class="form-grid">' + fld('Dollar kursi (so‘m)' + (s.fxT ? ' — yangilangan ' + fdt(s.fxT) : ''), '<input type="number" step="any" min="0" placeholder="' + (s.fx.USD || '') + '"' + bind('sy_usd') + '>') + '</div>' +
-      '<label class="switch"><input type="checkbox" data-bind="sy_auto"' + ((ST.f.sy_auto != null ? ST.f.sy_auto : s.fxAuto) ? ' checked' : '') + '> Dollar kursini CBU (Markaziy bank) dan avtomatik olish</label><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section></div>';
+      '<label class="switch"><input type="checkbox" data-bind="sy_auto"' + ((ST.f.sy_auto != null ? ST.f.sy_auto : s.fxAuto) ? ' checked' : '') + '> Dollar kursini CBU (Markaziy bank) dan avtomatik olish</label><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>' + feeCard() + '</div>';
   }
+  /* Birjalar komissiyasi: stavka (%) va valyuta — admin o'zgartiradi */
+  var FEE_V = [['Jet.uz', 'Jet.uz (milliy aksiyalar)'], ['Bitget', 'Bitget (kripto)'], ['Binance', 'Binance (kripto)'], ['IBKR', 'IBKR (xalqaro aksiya, metall)']];
+  var FEE_CN = { AUTO: 'Avto: olishda aktivning o‘zida, sotishda USDT', UZS: 'So‘m (UZS)', USD: 'Dollar (USD)', USDT: 'USDT' };
+  function feeCard() {
+    var s = D().settings, S = B.S(), f = ST.f;
+    var rows = FEE_V.map(function (v) {
+      var c = Core.feeCfg(S, v[0]), r = f['fe_r_' + v[0]] != null ? f['fe_r_' + v[0]] : c.rate, u = f['fe_c_' + v[0]] || c.cur;
+      return fld(v[1] + ' — stavka, %', '<input type="number" step="any" min="0" max="10" data-bind="fe_r_' + v[0] + '" value="' + esc(r) + '">') + fld('Valyutasi', sel('fe_c_' + v[0], Core.FEE_CUR.map(function (k) { return [k, FEE_CN[k]]; }), u));
+    }).join('');
+    return '<section class="card stack"><h2>Birjalar komissiyasi (admin)</h2><p class="sub">Har bir birjada komissiya o‘z valyutasida hisoblanadi. Masalan Jet.uz — doim so‘mda; Bitget/Binance — kripto yoki USDT; IBKR — dollar. Yangi amalda komissiya kiritilganda valyuta ko‘rsatilmasa, shu yerdagi valyuta olinadi.</p><form data-form="fees" class="stack"><div class="form-grid">' + rows + '</div><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>';
+  }
+  B.forms.fees = function () {
+    var f = ST.f, S = B.S(), o = {};
+    FEE_V.forEach(function (v) { var c = Core.feeCfg(S, v[0]); o[v[0]] = { rate: f['fe_r_' + v[0]] != null ? f['fe_r_' + v[0]] : c.rate, cur: f['fe_c_' + v[0]] || c.cur }; });
+    return B.run(B.api('POST', '/api/settings', { fees: o }), 'Komissiya sozlamalari saqlandi').then(function () { FEE_V.forEach(function (v) { delete f['fe_r_' + v[0]]; delete f['fe_c_' + v[0]]; }); return B.reload(); }).then(B.rerender);
+  };
   B.acts.soztab = function (el) { ST.sozTab = el.getAttribute('data-v'); };
   var PF = ['name', 'holder', 'number', 'url', 'note'];
   function payRows() { return ST.payRows || (ST.payRows = (D().settings.pay || []).map(function (p) { return Object.assign({}, p); })); }

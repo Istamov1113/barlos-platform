@@ -14,7 +14,7 @@
   var GKEYS = Object.keys(GROUPS);
   var STATUS = { STRONG_SELL: 'STRONG SELL', SELL: 'SELL', HOLD: 'HOLD', BUY: 'BUY', STRONG_BUY: 'STRONG BUY' };
   var TYPES = ['BUY', 'SELL', 'DEPOZIT', 'WITHDRAW', 'FOIZ', 'DIVIDEND', 'KUPON', 'TRANSFER', 'FEE'];   /* FEE = chorak oxirida undiriladigan xizmat haqi (pul oqimi emas, natijani kamaytiradi) */
-  var BENCHC = { rate: 25, pay: 'none' }, BENCH_RATE = 1.25, FEE = 0.10, AUTO_FEE = 0.001, MILLIY_FEE = 0.0099;
+  var BENCHC = { rate: 25, pay: 'none' }, BENCH_RATE = 1.25, FEE = 0.10;
   var SET = { nBase: 3, nHold: 5, nSell: 7 };
 
   function fxOf(S, c) { return c === 'UZS' ? 1 : ((S.fx && S.fx[c]) || 0); }
@@ -38,11 +38,37 @@
   function isAuto(x) { return x.group === 'kripto' || x.group === 'xalqaro' || x.group === 'metall'; }
   function tradable(x) { return x.price != null && x.group !== 'naqd'; }
 
-  function feeOf(x, type, price, amount) {
-    if (x.group === 'milliy') return { fee: +(price * amount * MILLIY_FEE).toFixed(2), feeAsset: x.curr };
-    if (!isAuto(x)) return { fee: 0, feeAsset: '' };
-    if (type === 'BUY') return { fee: amount * AUTO_FEE, feeAsset: x.sym };
-    return { fee: amount * price * AUTO_FEE, feeAsset: x.group === 'kripto' ? 'USDT' : 'USD' };
+  /* Komissiya birjaga qarab: stavka (%) va valyuta. Jet.uz — doim so'mda; Bitget/Binance — AUTO (sotib olishda aktivning o'zida,
+     sotishda USDT); IBKR — USD. Admin Sozlamalarda o'zgartiradi (S.fees). cur: AUTO | UZS | USD | USDT */
+  var FEE_DEF = { 'Jet.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' }, Bank: { rate: 0, cur: 'UZS' } };
+  var FEE_CUR = ['AUTO', 'UZS', 'USD', 'USDT'];
+  function feeCfg(S, venue) {
+    var c = (S && S.fees && S.fees[venue]) || {}, d = FEE_DEF[venue] || { rate: 0.1, cur: 'AUTO' };
+    return { rate: c.rate != null && c.rate !== '' && isFinite(+c.rate) ? +c.rate : d.rate, cur: FEE_CUR.indexOf(c.cur) >= 0 ? c.cur : d.cur };
+  }
+  /* Komissiya valyutasi (kod): qo'lda kiritilgan komissiyada valyuta ko'rsatilmasa shu ishlatiladi */
+  function feeCur(S, x, type, venue) {
+    var c = feeCfg(S, venue || venueOf(x)).cur;
+    if (c === 'AUTO') return type === 'BUY' ? x.sym : (x.group === 'kripto' ? 'USDT' : (x.curr || 'USD'));
+    return c;
+  }
+  function fxAny(S, c) { return c === 'USDT' ? fxOf(S, 'USD') : fxOf(S, c); }
+  function feeOf(x, type, price, amount, S, venue) {
+    if (x.group !== 'milliy' && !isAuto(x)) return { fee: 0, feeAsset: '' };
+    var v = venue || venueOf(x), cfg = feeCfg(S, v), cur = feeCur(S, x, type, v), gross = price * amount, r = cfg.rate / 100;
+    if (cur === x.sym) return { fee: amount * r, feeAsset: cur };
+    var k = (fxOf(S, x.curr) || 1) / (fxAny(S, cur) || fxOf(S, x.curr) || 1);
+    return { fee: +(gross * r * k).toFixed(cur === 'UZS' ? 2 : 8), feeAsset: cur };
+  }
+  /* Komissiyani so'mga aylantirish: feeIn — aktivning o'zida olingan miqdor; feeUzs — boshqa valyutadagi komissiya so'mda.
+     Valyuta ko'rsatilmagan bo'lsa — aktivning o'z valyutasi (so'mdagi aktivda so'm). */
+  function feeSplit(S, t, x, am) {
+    if (!t.fee) return { feeIn: 0, feeUzs: 0 };
+    var fa = t.feeAsset || x.curr;
+    if (fa === x.sym) return { feeIn: t.fee, feeUzs: 0 };
+    var fx = fa === 'UZS' ? 1 : fxAny(S, fa);
+    if (!fx) { var o = (am ? Object.keys(am).map(function (k) { return am[k]; }) : S.assets).filter(function (a) { return a.sym === fa && a.price != null; })[0]; fx = o ? o.price * (fxOf(S, o.curr) || 1) : fxOf(S, 'USD'); }
+    return { feeIn: 0, feeUzs: t.fee * fx };
   }
 
   /* Hisob pozitsiyasi: tranzaksiyalar jurnalidan miqdorlar, o'rtacha narx va pul oqimlari */
@@ -52,8 +78,7 @@
     S.tx.filter(function (t) { return t.acc === accId && t.status === 'Bajarildi'; })
       .sort(function (a, b) { return a.t - b.t; }).forEach(function (t) {
         var x = am[t.aid]; if (!x) return;
-        var fx = fxOf(S, x.curr), feeIn = (t.feeAsset && t.feeAsset === x.sym) ? (t.fee || 0) : 0;
-        var feeUzs = (t.fee && !feeIn) ? t.fee * (t.feeAsset === 'UZS' ? 1 : fxOf(S, 'USD')) : 0;
+        var fx = fxOf(S, x.curr), fs = feeSplit(S, t, x, am), feeIn = fs.feeIn, feeUzs = fs.feeUzs;
         var st = settleAsset(S, x, t), useCash = st && t.cash !== false;
         function cu(uzs) { return uzs / ((fxOf(S, st.curr) || 1) * (st.price || 1)); }
         if (t.type === 'DEPOZIT') { add(x.id, t.amount); flows.push({ t: t.t, uzs: t.uzs || 0 }); }
@@ -216,7 +241,7 @@
       o.acc = acc; o.name = accLabel(acc); o.held = h; return o;
     });
     var tot = rows.reduce(function (s, r) { return r.ok ? s + r.qty : s; }, 0), usd = tot * price * fxOf(S, x.curr) / (fxOf(S, 'USD') || 1);
-    var out = { rows: rows, tot: tot, usd: usd, state: 'none', ord: 0, ratio: 1, step: g.step, min: g.min, feeTot: 0, feeAsset: side === 'BUY' ? x.sym : (x.group === 'kripto' ? 'USDT' : 'USD') };
+    var out = { rows: rows, tot: tot, usd: usd, state: 'none', ord: 0, ratio: 1, step: g.step, min: g.min, feeTot: 0, feeAsset: feeCur(S, x, side) };
     if (tot > 0) {
       var ord = +(Math.round((ordOv > 0 ? ordOv : tot) / g.step) * g.step).toFixed(8);
       if (ordOv > 0) { out.usd = usd = ord * price * fxOf(S, x.curr) / (fxOf(S, 'USD') || 1); }
@@ -224,9 +249,7 @@
     }
     rows.forEach(function (r) { r.alloc = out.state === 'fill' && r.ok ? r.qty * out.ratio : 0; if (side === 'SELL' && r.alloc > r.held) r.alloc = r.held; r.fee = 0; });
     if (out.state === 'fill') {
-      var ff = x.group === 'milliy' ? MILLIY_FEE : AUTO_FEE;
-      out.feeTot = side === 'BUY' ? out.ord * ff : out.ord * price * ff;
-      if (x.group === 'milliy') out.feeAsset = x.curr;
+      var fo = feeOf(x, side, price, out.ord, S); out.feeTot = fo.fee; out.feeAsset = fo.feeAsset;
       var sa = rows.reduce(function (s, r) { return s + r.alloc; }, 0) || 1;
       rows.forEach(function (r) { r.fee = out.feeTot * r.alloc / sa; });
     }
@@ -464,7 +487,7 @@
       var it = V.items.filter(function (i) { return i.x.id === x.id; })[0], q = 0, c = 0, ai = 0, ao = 0, ar = 0, ainc = 0;
       var txs = assetTx(S, [acc], x), p = position(S, acc.id);
       if (!cash) txs.forEach(function (t) {
-        var feeIn = (t.feeAsset && t.feeAsset === x.sym) ? (t.fee || 0) : 0, feeUzs = (t.fee && !feeIn) ? t.fee * (t.feeAsset === 'UZS' ? 1 : fxOf(S, 'USD')) : 0, uzs;
+        var fs = feeSplit(S, t, x), feeIn = fs.feeIn, feeUzs = fs.feeUzs, uzs;
         function buy(qty, uz) { q += qty; c += uz; ai += uz; st.flows.push({ t: t.t, uzs: uz }); }
         function sell(qty, uz) { var u = q > 0 ? c / q : 0, qq = Math.min(qty, Math.max(q, 0)); ar += uz - u * qq; c -= u * qq; q -= qq; ao += uz; st.flows.push({ t: t.t, uzs: -uz }); }
         if (t.type === 'BUY') { uzs = t.amount * t.price * fx + feeUzs; q += t.amount - feeIn; c += uzs; ai += uzs; st.flows.push({ t: t.t, uzs: uzs }); }
@@ -491,7 +514,7 @@
   }
 
   var Core = { GROUPS: GROUPS, GKEYS: GKEYS, STATUS: STATUS, TYPES: TYPES, SET: SET, BENCH_RATE: BENCH_RATE, BENCHC: BENCHC, FEE: FEE, fxOf: fxOf, assetMap: assetMap, cashAsset: cashAsset,
-    venueOf: venueOf, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
+    venueOf: venueOf, feeCfg: feeCfg, feeCur: feeCur, feeSplit: feeSplit, FEE_DEF: FEE_DEF, FEE_CUR: FEE_CUR, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
     netDep: netDep, bench: bench, quarter: quarter, decide: decide, clientCalc: clientCalc, poolRun: poolRun, snap: snap, checkTx: checkTx, orderTx: orderTx, fillTx: fillTx, stageOf: stageOf, exchOpts: exchOpts, groupSums: groupSums, accLabel: accLabel, accrue: accrue, stochRsi: stochRsi, typeTarget: typeTarget, STOCH_DEF: STOCH_DEF, dayNum: dayNum, dayStr: dayStr, addMonths: addMonths, depState: depState, depDue: depDue, bondSched: bondSched, bondAccrued: bondAccrued, bondYtm: bondYtm, bondSignal: bondSignal, bondDue: bondDue, qtyAt: qtyAt, assetStats: assetStats, assetTx: assetTx };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof self !== 'undefined' ? self : this);

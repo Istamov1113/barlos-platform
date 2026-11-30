@@ -32,6 +32,7 @@ app.use((req, res, next) => {
 });
 app.use('/api/history/import', express.json({ limit: '40mb' }));
 app.use('/api/webhook', express.urlencoded({ extended: false, limit: '50kb' }));
+app.use('/api/reports', (req, res, next) => /\/doc$/.test(req.path) ? express.json({ limit: '8mb' })(req, res, next) : next());   /* hisobot tahriri katta bo'lishi mumkin */
 app.use(express.json({ limit: '300kb', verify: (req, res, buf) => { if (req.url.indexOf('/api/webhook') === 0) req.rawBody = buf.toString('utf8'); } }));
 app.use(express.text({ type: ['text/*'], limit: '50kb' }));
 app.use('/api', auth.middleware);
@@ -62,7 +63,7 @@ function loadS() {
   db.db.prepare('SELECT id,name,email FROM users').all().forEach(u => { users[u.id] = u; });
   const accounts = db.all('accounts').map(a => Object.assign(a, { owner: (users[a.uid] && (users[a.uid].name || users[a.uid].email)) || a.uid }));
   Core.SET.nBase = st.nBase; Core.SET.nHold = st.nHold; Core.SET.nSell = st.nSell; Core.BENCHC.rate = st.benchRate != null ? st.benchRate : 25; Core.BENCHC.pay = st.benchPay || 'none';
-  const S = { fx: st.fx, assets: db.all('assets'), accounts, tx: db.all('tx'), stoch: stochMap() };
+  const S = { fx: st.fx, fees: st.fees || {}, assets: db.all('assets'), accounts, tx: db.all('tx'), stoch: stochMap() };
   quarters.fillPrevQ(S);      /* oldingi chorak oxiridagi balans — avtomatik */
   return S;
 }
@@ -103,7 +104,7 @@ function AU(req, action, detail, who) {
   const u = req && req.user, ua = auth.parseUA(req && req.headers && req.headers['user-agent']);
   db.put('audit', { id: 'L' + (100000 + db.seq('log')), t: now(), ip: (req && req.ip) || '', dev: ua.dev, os: ua.os, br: ua.br, uid: u ? u.id : '', actor: who || (u ? (u.name || u.email) : '—'), email: u ? u.email : '', role: u ? u.role : '', action, detail: String(detail || '').slice(0, 600) });
 }
-const ACTIONS = [[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
+const ACTIONS = [[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/doc$/, 'Hisobotni tahrirladi'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
   [/^\/sessions\/end$/, 'Seansni tugatdi'], [/^\/users\/[^/]+$/, 'Foydalanuvchini o‘zgartirdi'], [/^\/assets$/, 'Aktivni saqladi'], [/^\/accounts$/, 'Hisob ochdi'], [/^\/accounts\/[^/]+$/, 'Hisob sozlamasini o‘zgartirdi'],
   [/^\/tx$/, 'Tranzaksiya kiritdi'], [/^\/tx\/[^/]+\/void$/, 'Tranzaksiyani bekor qildi'], [/^\/tx\/[^/]+\/edit$/, 'Tranzaksiyani tahrirladi'], [/^\/transfers$/, 'Ichki o‘tkazma bajardi'],
   [/^\/wd$/, 'Yechish so‘rovi yubordi'], [/^\/wd\/[^/]+$/, 'Yechish so‘rovini ko‘rib chiqdi'], [/^\/dep$/, 'Depozit so‘rovi yaratdi'], [/^\/dep\/[^/]+\/check$/, 'Karta to‘lovi holatini tekshirdi'], [/^\/dep\/[^/]+\/received$/, 'Karta to‘lovi bank hisobiga tushganini tasdiqladi'], [/^\/dep\/[^/]+\/(paid|cancel)$/, 'Depozit so‘rovini yangiladi'], [/^\/dep\/[^/]+$/, 'Depozit so‘rovini ko‘rib chiqdi'],
@@ -145,7 +146,7 @@ app.get('/api/consents', A, wrap((req, res) => {
 }));
 
 /* ---------------- Hisobotlar (PDF) ---------------- */
-const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash });
+const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash, status: r.status || 'Imzolangan', legacy: !r.status, signedBy: r.signed ? r.signed.by : '', signedAt: r.signed ? r.signed.t : 0, editedBy: r.edited ? r.edited.by : '', editedAt: r.edited ? r.edited.t : 0 });
 const myAccIds = u => db.all('accounts').filter(a => a.uid === u.id).map(a => a.id);
 app.get('/api/reports', ANY, wrap((req, res) => { res.json({ list: reports.listFor(req.user, myAccIds(req.user)).map(repPub).slice(0, 1000), conf: req.user.role === 'admin' ? reports.conf(settings()) : undefined }); }));
 app.get('/api/reports/:id/pdf', ANY, wrap((req, res) => {
@@ -164,13 +165,39 @@ app.post('/api/reports/generate', A, wrap(async (req, res) => {
   else { const ids = b.acc ? [String(b.acc)] : S.accounts.filter(a => !a.archived && S.tx.some(t => t.acc === a.id)).map(a => a.id); for (const id of ids) made.push(await reports.generate(S, st, kind, ref, id, { force: true })); }
   res.json({ ok: true, made: made.filter(Boolean).map(repPub) });
 }));
+/* Qoralamani saytda tahrirlash: tarkib bloklar ko'rinishida olinadi va saqlanadi (PDF avtomatik qayta yaratiladi) */
+app.get('/api/reports/:id/doc', A, wrap((req, res) => {
+  const rec = db.get('reports', req.params.id), d = db.get('repdoc', req.params.id); if (!rec || !d) throw bad('Bu hujjatni saytda tahrirlab bo‘lmaydi (eski hujjat). «Qayta tayyorlash» ni bosing.', 404);
+  res.json({ rec: repPub(rec), meta: d.meta, blocks: d.blocks });
+}));
+app.put('/api/reports/:id/doc', A, wrap(async (req, res) => {
+  const rec = await reports.saveDraft(req.params.id, (req.body || {}).blocks, req.user.name || req.user.email); req.ad = 'Hisobot tahrirlandi: ' + rec.id + ' · ' + rec.title; res.json({ ok: true, rec: repPub(rec) });
+}));
+app.post('/api/reports/:id/sign', A, wrap(async (req, res) => {
+  const b = req.body || {}; if (!auth.checkPw(String(b.password || ''), req.user.hash)) throw bad('Imzolash uchun parol noto‘g‘ri.', 403);
+  const rec = await reports.sign(req.params.id, req.user, bankpay.publicUrl(req)); req.ad = 'Hisobot imzolandi: ' + rec.id + ' · ' + rec.title;
+  if (rec.scope === 'client' && rec.uid) db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: rec.uid, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: 'Yangi hisobot tayyor va imzolangan: ' + rec.title + '. Hisobotlar sahifasidan PDF ni oching.', signal: '' });
+  res.json({ ok: true, rec: repPub(rec) });
+}));
+app.delete('/api/reports/:id', A, wrap((req, res) => { const r = reports.removeDraft(req.params.id); req.ad = 'Qoralama o‘chirildi: ' + r.id + ' · ' + r.title; res.json({ ok: true }); }));
+/* QR kod ochadigan ommaviy tekshiruv sahifasi (kirish talab qilinmaydi; mijoz ismi va summalar ko'rsatilmaydi) */
+const KIND_UZ = { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot', napp: 'NAPPga hisobot', soliq: 'Soliq organiga hisob' };
+app.get('/api/repverify/:id', wrap((req, res) => res.json(reports.verifyInfo(req.params.id, String(req.query.h || '')))));
+app.get('/verify/:id', wrap((req, res) => {
+  const v = reports.verifyInfo(req.params.id, String(req.query.h || '')), e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const good = v.ok && v.match && v.intact, dt = v.ok ? new Date(v.signedAt + 5 * 3600e3).toISOString().replace('T', ' ').slice(0, 16) + ' (Toshkent)' : '';
+  res.status(v.ok ? 200 : 404).type('html').send('<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BARLOS — hujjatni tekshirish</title><style>body{font-family:system-ui,Arial,sans-serif;background:#15120B;color:#F3EBD3;margin:0;padding:24px}.c{max-width:520px;margin:30px auto;background:#1E1A10;border:1px solid #B8902E;border-radius:12px;padding:24px}h1{color:#B8902E;font-size:20px;margin:0 0 4px;letter-spacing:2px}.ok{color:#4CC38A;font-weight:700;font-size:18px;margin:16px 0}.no{color:#F0776C;font-weight:700;font-size:18px;margin:16px 0}dl{margin:0}dt{color:#9C9276;font-size:12px;margin-top:12px}dd{margin:2px 0 0;font-weight:600;word-break:break-all}small{color:#9C9276}</style><div class="c"><h1>BARLOS</h1><small>Elektron imzoni tekshirish</small>' +
+    (!v.ok ? '<p class="no">Bunday imzolangan hujjat topilmadi.</p><small>QR kod noto‘g‘ri yoki hujjat hali imzolanmagan.</small>' :
+      (good ? '<p class="ok">✔ Hujjat haqiqiy va imzolangandan keyin o‘zgarmagan</p>' : '<p class="no">✖ Diqqat: hujjat kodi mos kelmadi yoki fayl o‘zgargan</p>') +
+      '<dl><dt>Hujjat</dt><dd>' + e(KIND_UZ[v.kind] || v.kind) + ' · ' + e(v.ref) + '</dd><dt>Hujjat raqami</dt><dd>' + e(v.id) + ' · versiya ' + v.ver + '</dd><dt>Imzolagan</dt><dd>' + e(v.signedBy) + '</dd><dt>Imzolangan vaqt</dt><dd>' + e(dt) + '</dd><dt>Nazorat kodi</dt><dd>' + e(v.code) + '</dd></dl>') + '</div></html>');
+}));
 let repBusy = false;
 async function reportLoop() {
   if (repBusy) return; repBusy = true;
   try {
     try { const r = await accounting.auto(loadS(), settings()); if (r) console.log('Buxgalteriya hisoboti tayyorlandi: ' + r.title); } catch (e) { console.error('buxgalteriya:', e.message); }
     const made = await reports.auto(loadS(), settings());
-    made.filter(r => r.scope === 'client').forEach(r => db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: r.uid, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: 'Yangi hisobot tayyor: ' + r.title + '. Hisobotlar sahifasidan PDF ni oching.', signal: '' }));
+    if (made.length) db.db.prepare("SELECT id FROM users WHERE role='admin'").all().forEach(a => db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: a.id, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: made.length + ' ta hisobot qoralamasi tayyor. Hisobotlar sahifasida tekshiring, kerak bo‘lsa tuzating va imzolang — shundan keyin mijozlarga ko‘rinadi.', signal: '' }));
     if (made.length) console.log('Hisobotlar tayyorlandi: ' + made.length);
   } catch (e) { console.error('hisobot:', e.message); } finally { repBusy = false; }
 }
@@ -242,7 +269,7 @@ app.get('/api/state', ANY, wrap((req, res) => {
   let dep = db.all('dep');
   if (!isStaff) { accounts = accounts.filter(a => a.uid === u.id); const ids = new Set(accounts.map(a => a.id)); tx = tx.filter(t => ids.has(t.acc) && t.status === 'Bajarildi').map(t => { const c = Object.assign({}, t); delete c.edits; delete c.voidReason; return c; }); wd = wd.filter(w => ids.has(w.acc)); dep = dep.filter(w => ids.has(w.acc)); }
   const sessions = sessionsOf(u.id).map(s => Object.assign(s, { cur: s.id === req.sid }));
-  const out = { rev: db.rev(), me: Object.assign(pubUser(u), { sessions, consent: { ok: isStaff || contract.ok(u.id), ver: contract.doc().ver, t: ((db.get('consent', u.id + ':' + contract.doc().ver) || {}).t) || 0 } }), settings: { fx: st.fx, fxT: st.fxT, nBase: st.nBase, nHold: st.nHold, nSell: st.nSell, pay: st.pay || [], benchRate: st.benchRate != null ? st.benchRate : 25, stoch: stochPar(st), mainAsset: Object.fromEntries(STOCH_G.map(g => { const a = mainAsset(g, st); return [g, a ? a.id : '']; })), benchPay: st.benchPay || 'none', bankpay: bankpay.info() },
+  const out = { rev: db.rev(), me: Object.assign(pubUser(u), { sessions, consent: { ok: isStaff || contract.ok(u.id), ver: contract.doc().ver, t: ((db.get('consent', u.id + ':' + contract.doc().ver) || {}).t) || 0 } }), settings: { fees: st.fees || {}, fx: st.fx, fxT: st.fxT, nBase: st.nBase, nHold: st.nHold, nSell: st.nSell, pay: st.pay || [], benchRate: st.benchRate != null ? st.benchRate : 25, stoch: stochPar(st), mainAsset: Object.fromEntries(STOCH_G.map(g => { const a = mainAsset(g, st); return [g, a ? a.id : '']; })), benchPay: st.benchPay || 'none', bankpay: bankpay.info() },
     stoch: stochMap(),
     assets: db.all('assets').map(a => Object.assign(isStaff ? a : { id: a.id, sym: a.sym, name: a.name, group: a.group, curr: a.curr, price: a.price, rate: a.rate, dpay: a.dpay, dcap: a.dcap, dstart: a.dstart, target: a.target, archived: a.archived, venue: a.venue }, { isin: a.isin || isinOf(a), issuer: a.issuer || '' })),
     accounts, tx, wd, dep };
@@ -341,7 +368,10 @@ function writeTx(S, input, by, chan, blk, opts) {
   if (!x) throw bad('Aktiv topilmadi.');
   const r = { acc: input.acc, aid: input.aid, type: input.type, t: +input.t || now(), price: input.price, amount: input.amount, fee: input.fee, feeAsset: input.feeAsset, cash: input.cash === false ? false : undefined, to: input.to, toAmount: input.toAmount, xfee: input.type === 'TRANSFER' && +input.xfee > 0 ? +input.xfee : undefined, settle: input.settle || undefined };
   const chk = Core.checkTx(S, r, opts); if (!chk.ok) throw bad(chk.error);
-  if ((input.fee === undefined || input.fee === '' || input.fee == null) && (r.type === 'BUY' || r.type === 'SELL') && input.autoFee !== false) { const f = Core.feeOf(x, r.type, r.price, r.amount); r.fee = f.fee; r.feeAsset = f.feeAsset; }
+  const isTrade = r.type === 'BUY' || r.type === 'SELL', venue = input.ex || Core.venueOf(x);
+  if ((input.fee === undefined || input.fee === '' || input.fee == null) && isTrade && input.autoFee !== false) { const f = Core.feeOf(x, r.type, r.price, r.amount, S, venue); r.fee = f.fee; r.feeAsset = f.feeAsset; }
+  else if (isTrade && +r.fee > 0 && !r.feeAsset) r.feeAsset = Core.feeCur(S, x, r.type, venue);   /* qo'lda komissiya, valyuta aytilmagan — birjaning odatiy valyutasi (Jet.uz: so'm) */
+  if (r.feeAsset) r.feeAsset = String(r.feeAsset).trim().toUpperCase().slice(0, 12);
   const rec = Object.assign({}, r, { id: 'T' + (10000 + db.seq('tx')), blk: blk || ('B' + (10000 + db.seq('blk'))), ex: input.ex || Core.venueOf(x), chan, by, status: 'Bajarildi', note: String(input.note || '').slice(0, 300), created: now(), bk: input.bk ? String(input.bk).slice(0, 120) : undefined });
   ['bk', 'cash', 'to', 'toAmount', 'settle', 'xfee'].forEach(k => { if (rec[k] === undefined) delete rec[k]; });
   db.put('tx', rec); S.tx.push(rec); return rec;
@@ -452,7 +482,13 @@ function amalPlan(S, b) {
   }
   if (!rows.length) throw bad('Kiritiladigan miqdor nolga teng.');
   const price = b.price !== undefined && b.price !== '' && b.price != null ? +b.price : (x.group === 'naqd' ? 1 : x.price);
-  return { kind, type, x, t, rows, price, input: r => ({ acc: r.acc.id, aid: x.id, type, t, amount: r.amount, price, fee: b.fee, feeAsset: b.feeAsset, settle: b.settle || undefined, cash: b.nocash ? false : undefined, note: b.note }) };
+  /* Jami komissiya (bitta son) — hisoblarga ulushiga qarab bo'linadi; valyutasi tanlanadi (bo'sh = birjaning odatiy valyutasi) */
+  const feeTot = b.fee === undefined || b.fee === '' || b.fee == null ? null : +b.fee;
+  if (feeTot != null && !(feeTot >= 0)) throw bad('Komissiya manfiy bo‘lmasin.');
+  const feeCode = String(b.feeAsset || '').trim().toUpperCase().slice(0, 12);
+  const sumAmt = rows.reduce((q, r) => q + r.amount, 0) || 1, fdec = feeCode === 'UZS' || (!feeCode && x.curr === 'UZS') ? 2 : 8;
+  const feeBy = new Map(); if (feeTot != null && (type === 'BUY' || type === 'SELL')) { rows.forEach(r => feeBy.set(r, rd(feeTot * r.amount / sumAmt, fdec))); const bg = rows.slice().sort((p, q) => q.amount - p.amount)[0], df = rd(feeTot - [...feeBy.values()].reduce((q, v) => q + v, 0), fdec); if (bg && df) feeBy.set(bg, rd(feeBy.get(bg) + df, fdec)); }
+  return { kind, type, x, t, rows, price, input: r => ({ acc: r.acc.id, aid: x.id, type, t, amount: r.amount, price, fee: feeTot == null ? undefined : (feeBy.has(r) ? feeBy.get(r) : feeTot), feeAsset: feeCode || undefined, settle: b.settle || undefined, cash: b.nocash ? false : undefined, note: b.note }) };
 }
 const PREVIEW_STOP = { preview: true };
 function amalRun(b, who, commit) {
@@ -775,6 +811,10 @@ app.post('/api/settings', A, wrap((req, res) => {
     if (!Array.isArray(b.pay)) throw bad('To‘lov usullari ro‘yxati noto‘g‘ri.');
     const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
     s.pay = b.pay.slice(0, 10).map((p, i) => ({ id: str(p.id, 24) || ('P' + (i + 1) + crypto.randomBytes(2).toString('hex')), name: str(p.name, 60), holder: str(p.holder, 80), number: str(p.number, 60), url: /^https?:\/\//i.test(p.url || '') ? str(p.url, 400) : '', note: str(p.note, 300) })).filter(p => p.name);
+  }
+  if (b.fees !== undefined) {
+    const o = {}; ['Jet.uz', 'Bitget', 'Binance', 'IBKR'].forEach(v => { const c = (b.fees || {})[v]; if (!c) return; const rate = +c.rate; if (!(rate >= 0 && rate <= 10)) throw bad(v + ' komissiya stavkasi 0–10% oralig‘ida bo‘lsin.'); if (Core.FEE_CUR.indexOf(c.cur) < 0) throw bad(v + ': komissiya valyutasi noto‘g‘ri.'); o[v] = { rate, cur: c.cur }; });
+    s.fees = o;
   }
   if (b.uzseHist !== undefined) s.uzseHist = /^https?:\/\//i.test(b.uzseHist || '') ? String(b.uzseHist).trim().slice(0, 600) : '';
   const chg = !!s.stochChg; delete s.stochChg; db.put('settings', s); if (b.autoRel) { try { autoDeposits(); } catch (e) { console.error(e.message); } } if (chg) stochRun().catch(e => console.error('stoch:', e.message));

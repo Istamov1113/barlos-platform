@@ -53,6 +53,27 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.19.0: Komissiya birjaga qarab + hisobotlar (qoralama → tahrir → imzo → mijozga)
+
+### 1. Komissiya xatosi tuzatildi
+**Sabab:** qo'lda komissiya kiritilganda valyutasi ko'rsatilmasa, tizim uni **dollar** deb hisoblardi (masalan, 11 244.23 → 11 244.23 × kurs so'm). Shuning uchun Jet.uz kabi so'mli birjada xato chiqardi. Bundan tashqari, bir nechta hisobga yozilganda bitta komissiya har bir hisobga to'liq takrorlanardi.
+**Endi:**
+- Har bir birjaning o'z komissiyasi bor: **Jet.uz** — doim so'mda (0.99%); **Bitget / Binance** — kripto yoki USDT (0.1%); **IBKR** — dollar (0.1%). Sozlamalar → Asosiy → «Birjalar komissiyasi» da stavka va valyutani o'zgartirasiz.
+- «Yangi amal» (sotib olish/sotish) oynasida **Jami komissiya** va **Komissiya valyutasi** maydonlari ochiq turadi. Bo'sh qoldirsangiz — komissiya birja stavkasi bo'yicha avtomatik hisoblanadi. Valyutani tanlamasangiz — birjaning odatiy valyutasi olinadi (Jet.uz uchun so'm).
+- Bir nechta hisob tanlansa, kiritilgan jami komissiya hisoblarga bitim hajmi ulushiga qarab bo'linadi.
+- Ko'rib chiqishda komissiya valyutasi bilan ko'rinadi (masalan, «11 244.23 UZS»).
+- Eski yozuvlarda valyuta bo'sh bo'lsa, aktivning o'z valyutasi olinadi (so'mdagi aktivda so'm). Eski bitimdagi komissiya valyutasini Amallar → bitimni tahrirlash orqali to'g'rilash mumkin.
+
+### 2. Hisobotlar: qoralama → tahrir → PDF → imzo (QR) → mijozga
+1. Hisobotlar (oylik, chorak, yillik, NAPP, soliq) avtomatik tayyorlanganda endi **QORALAMA** bo'ladi va mijozga **ko'rinmaydi**. Adminga xabar keladi.
+2. Hisobotlar → PDF hisobotlar → qoralama qatorida **«Tahrirlash va imzolash»** tugmasi. Saytning o'zida matn, sarlavha va jadval katakchalarini tuzatasiz (qator qo'shish/o'chirish, izoh qo'shish mumkin). Word yoki boshqa dastur kerak emas.
+3. **«Saqlash va PDF qilish»** — hujjat avtomatik PDFga aylanadi va PDF ko'rinishi hamda **Imzolash** qismi chiqadi.
+4. **Imzolash** — o'z parolingizni kiriting. Hujjatning **har bir betiga QR kod va elektron imzo muhri** (imzolagan, vaqt, hujjat raqami, nazorat kodi) qo'yiladi, hujjat qulflanadi va mijozga ko'rinadi (mijozga xabar ham keladi).
+5. QR kodni telefon bilan skanerlasa, ochiq tekshiruv sahifasi chiqadi: hujjat haqiqiy-haqiqiy emasligi, kim va qachon imzolagani. Sahifada mijoz ismi va summalar ko'rsatilmaydi. Imzolangandan keyin PDF o'zgargan bo'lsa, sahifa buni ko'rsatadi.
+6. Imzolangan hujjatni o'zgartirib bo'lmaydi. Tuzatish kerak bo'lsa — **«Yangi versiya»** (yangi qoralama), eskisi saqlanadi. Qoralamani **«O'chirish»** mumkin.
+7. Imzolashdan oldin PDF da diagonal «QORALAMA» belgisi turadi, pastda esa QR kod uchun joy ajratilgan.
+**Eslatma:** QR kod to'g'ri ishlashi uchun `.env` da `PUBLIC_URL=https://sizning-domen.uz` ko'rsatilgan bo'lsin. Eski (imzosiz) hujjatlar o'z holicha mijozga ko'rinadi; kerak bo'lsa «Qayta tayyorlash» bilan yangi qoralama yaratiladi.
+
 ## 2.18.1: Omonat foizi signali kelmasligi tuzatildi
 
 **Sabab:** omonat boshlanish sanasi "15.02.0026" (yil 0026) yozilgan edi — brauzer sana maydoniga "15.02.26" yozilsa shunday saqlanadi. Tizim to'lov sanalarini 1926-yildan boshlab sanab, bugunga yetmasdi, shuning uchun signal chiqmasdi.
