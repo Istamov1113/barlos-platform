@@ -1,124 +1,107 @@
-/* BARLOS 2.19.0: hisobotni saytning o'zida tahrirlash (admin) -> saqlash -> avtomatik PDF -> imzolash (QR kod har betda).
-   Tahrir oynasi alohida qatlam sifatida ochiladi, shuning uchun sahifa o'zi yangilanib ketsa ham yozgan matn yo'qolmaydi. */
+/* BARLOS 2.21.0: hisobotni ONLYOFFICE (Word kabi) da tahrirlash -> Saqlash (PDF avtomatik) -> parol bilan imzolash (QR -> Google Drive).
+   Tahrirlagich to'liq ekranli qatlam sifatida ochiladi; yuqorida faqat ikki ikon: Saqlash (✓) va Bekor qilish (✕). */
 (function (B) {
   'use strict';
   var ST = B.ST, esc = B.esc;
-  var E = null;          /* ochiq tahrir: { id, rec, meta, blocks, dirty, busy, tab, ts, ov } */
-
-  var CSS = '#repEd{position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}' +
-    '#repEd .re-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface)}' +
-    '#repEd .re-top h2{margin:0;font-size:16px;flex:1;min-width:160px}#repEd .re-body{flex:1;overflow:auto;padding:14px;max-width:1100px;width:100%;margin:0 auto;box-sizing:border-box}' +
-    '#repEd .re-b{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--surface)}#repEd .re-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;color:var(--muted)}' +
-    '#repEd input[type=text],#repEd textarea{width:100%;box-sizing:border-box}#repEd textarea{min-height:60px;resize:vertical}' +
-    '#repEd .re-tw{overflow:auto;max-height:520px}#repEd table{border-collapse:collapse;font-size:12px}#repEd th,#repEd td{padding:2px;border:1px solid var(--line);vertical-align:top}' +
-    '#repEd td input,#repEd th input{min-width:70px;padding:4px 6px;font-size:12px;border:0;background:transparent;color:inherit}#repEd tr.re-s td{background:var(--accent-soft)}#repEd th{background:var(--surface2)}' +
-    '#repEd .re-kv{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-bottom:4px}#repEd iframe{width:100%;height:100%;border:0;background:#fff;min-height:70vh}' +
-    '#repEd .re-sign{border:1px solid var(--accent);border-radius:10px;padding:12px;margin-top:12px;background:var(--accent-soft)}#repEd .re-x{border:0;background:none;color:var(--bad);cursor:pointer;font-size:16px;padding:0 6px}';
-
-  function css() { if (!document.getElementById('repEdCss')) { var s = document.createElement('style'); s.id = 'repEdCss'; s.textContent = CSS; document.head.appendChild(s); } }
+  var E = null;          /* ochiq oyna: { id, rec, mode: 'edit'|'pdf', ov, busy, ed } */
+  var P = {
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', dl: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+    sign: '<path d="M4 20h16"/><path d="M5 16l2-.5L17 5.5a1.6 1.6 0 0 0-2.3-2.3L4.7 13.2z"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    drive: '<path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3L10 13M2 13h12"/>', ref: '<path d="M20 5v5h-5M4 19v-5h5"/><path d="M19 10a7 7 0 0 0-12-3L4 10M5 14a7 7 0 0 0 12 3l3-3"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>', pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 17v-4h1.5a1.2 1.2 0 0 1 0 2.4H9"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', unlink: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16"/>'
+  };
+  var ri = function (k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (P[k] || '') + '</svg>'; };
+  B.ri = ri;
+  /* ikonli tugma: sarlavha (title) ustiga olib borilganda ko'rinadi */
+  B.rib = function (k, tip, attrs, cls) { return '<button type="button" class="ib ' + (cls || '') + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '" ' + (attrs || '') + '>' + ri(k) + '</button>'; };
+  B.ria = function (k, tip, href, dl) { return '<a class="ib" title="' + esc(tip) + '" aria-label="' + esc(tip) + '" href="' + esc(href) + '" target="_blank" rel="noopener"' + (dl ? ' download' : '') + '>' + ri(k) + '</a>'; };
+  /* 3 bosqich: Tayyor -> Saqlangan (PDF) -> Imzolangan (Drive'da) */
+  B.repSteps = function (r) {
+    var signed = r.status === 'Imzolangan', saved = signed || !!r.pdfAt, cur = signed ? -1 : (saved ? 2 : 1);
+    var S = [['doc', 'Tayyorlandi'], ['pdf', 'Tahrirlandi, PDF tayyor'], ['sign', 'Imzolandi'], ['drive', 'Google Drive’da']], D = [true, saved, signed, signed && !!r.drive];
+    return '<span class="stp">' + S.map(function (s, i) { return (i ? '<span class="sl' + (D[i] ? ' d' : '') + '"></span>' : '') + '<span class="si' + (D[i] ? ' d' : (i === cur ? ' c' : '')) + '" title="' + esc(s[1] + (D[i] ? ' ✓' : '')) + '">' + ri(s[0]) + '</span>'; }).join('') + '</span>';
+  };
   function msg(m) { B.toast(m); }
-  function inp(attrs, v) { return '<input type="text" ' + attrs + ' value="' + esc(v == null ? '' : v) + '">'; }
+  function ov() { var o = document.createElement('div'); o.id = 'repEd'; document.body.appendChild(o); document.body.style.overflow = 'hidden'; o.addEventListener('click', onClick); return o; }
+  function spin(t) { return '<div class="re-spin"><i></i><span>' + esc(t) + '</span></div>'; }
+  function bar(r, tools) { return '<div class="re-top"><h2>' + esc(r.title) + '</h2>' + tools + '</div>'; }
 
-  function blockHtml(b, i) {
-    var h = '<div class="re-b" data-i="' + i + '"><div class="re-h"><span>' + ({ header: 'Sarlavha', h2: 'Bo‘lim sarlavhasi', note: 'Izoh', table: 'Jadval', kv: 'Ko‘rsatkichlar', sign: 'Imzo qatori' }[b.t] || b.t) + '</span><span>' +
-      (b.t !== 'header' ? '<button class="btn small ghost" data-re="addnote" data-i="' + i + '" title="Shu blokdan keyin izoh qo‘shish">+ izoh</button><button class="re-x" data-re="delb" data-i="' + i + '" title="Blokni o‘chirish">×</button>' : '') + '</span></div>';
-    if (b.t === 'header') h += inp('data-f="title" data-i="' + i + '"', b.title) + '<div style="height:6px"></div>' + inp('data-f="sub" data-i="' + i + '"', b.sub);
-    else if (b.t === 'h2') h += inp('data-f="text" data-i="' + i + '"', b.text);
-    else if (b.t === 'note') h += '<textarea data-f="text" data-i="' + i + '">' + esc(b.text) + '</textarea>';
-    else if (b.t === 'kv') h += b.pairs.map(function (p, k) { return '<div class="re-kv">' + inp('data-f="pk" data-i="' + i + '" data-k="' + k + '"', p[0]) + inp('data-f="pv" data-i="' + i + '" data-k="' + k + '"', p[1]) + '<button class="re-x" data-re="delp" data-i="' + i + '" data-k="' + k + '">×</button></div>'; }).join('');
-    else if (b.t === 'sign') h += b.who.map(function (w, k) { return '<div style="margin-bottom:4px">' + inp('data-f="who" data-i="' + i + '" data-k="' + k + '"', w) + '</div>'; }).join('');
-    else if (b.t === 'table') {
-      h += '<div class="re-tw"><table><thead><tr>' + b.cols.map(function (c, k) { return '<th>' + inp('data-f="hc" data-i="' + i + '" data-k="' + k + '"', c.h) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
-        b.rows.map(function (r, j) { var cells = Array.isArray(r) ? r : r.cells; return '<tr' + (!Array.isArray(r) && r.shade ? ' class="re-s"' : '') + '>' + cells.map(function (c, k) { return '<td>' + inp('data-f="c" data-i="' + i + '" data-j="' + j + '" data-k="' + k + '"', c) + '</td>'; }).join('') + '<td><button class="re-x" data-re="delr" data-i="' + i + '" data-j="' + j + '" title="Qatorni o‘chirish">×</button></td></tr>'; }).join('') +
-        '</tbody></table></div><div style="margin-top:6px"><button class="btn small ghost" data-re="addr" data-i="' + i + '">+ qator qo‘shish</button></div>';
-    }
-    return h + '</div>';
+  /* ---- 1) tahrirlash: ONLYOFFICE ---- */
+  function loadScript(src) {
+    return new Promise(function (ok, no) { if (window.DocsAPI) return ok(); var s = document.createElement('script'); s.src = src; s.onload = function () { window.DocsAPI ? ok() : no(new Error('ONLYOFFICE tahrirlagichi yuklanmadi.')); }; s.onerror = function () { no(new Error('ONLYOFFICE serveriga ulanib bo‘lmadi. Server manzili va https ni tekshiring.')); }; document.head.appendChild(s); });
   }
-
-  function top() {
-    var r = E.rec, st = r.status === 'Qoralama';
-    return '<div class="re-top"><h2>' + esc(r.title) + ' <span class="pill p-w">' + (st ? 'Qoralama' : 'Imzolangan') + '</span></h2>' +
-      '<div class="seg"><button data-re="tab" data-v="edit" aria-pressed="' + (E.tab === 'edit') + '">Tahrirlash</button><button data-re="tab" data-v="pdf" aria-pressed="' + (E.tab === 'pdf') + '">PDF ko‘rinishi</button></div>' +
-      (E.tab === 'edit' ? '<button class="btn" data-re="save"' + (E.busy ? ' disabled' : '') + '>Saqlash va PDF qilish</button>' : '') +
-      '<button class="btn ghost" data-re="close">Yopish</button></div>';
+  function killEditor() { if (E && E.ed) { try { E.ed.destroyEditor(); } catch (e) { /* allaqachon yopilgan */ } E.ed = null; } }
+  function drawEdit() {
+    E.ov.innerHTML = bar(E.rec, '<button class="ib ok" data-re="save" title="Saqlash" aria-label="Saqlash"' + (E.busy ? ' disabled' : '') + '>' + ri('check') + '</button><button class="ib bad" data-re="cancel" title="Bekor qilish" aria-label="Bekor qilish"' + (E.busy ? ' disabled' : '') + '>' + ri('x') + '</button>') +
+      '<div class="re-main"><div id="ooHost"></div>' + (E.busy ? spin(E.busy) : '') + '</div>';
   }
-  function signPanel() {
-    return '<div class="re-sign"><b>Imzolash</b><p class="sub" style="margin:4px 0 8px">Imzolasangiz, hujjatning har bir betiga QR kod va elektron imzo muhri qo‘yiladi, hujjat qulflanadi (keyin o‘zgartirib bo‘lmaydi) va mijozga ko‘rinadi. Tasdiqlash uchun o‘z parolingizni kiriting.</p>' +
-      '<div class="row"><input type="password" id="reSignPw" placeholder="Parolingiz" autocomplete="current-password" style="max-width:260px"><button class="btn" data-re="sign"' + (E.busy ? ' disabled' : '') + '>Imzolash</button></div></div>';
-  }
-  function draw() {
-    if (!E) return; var ov = E.ov, body = ov.querySelector('.re-body'), sc = body ? body.scrollTop : 0, pw = ov.querySelector('#reSignPw'), pwv = pw ? pw.value : '';
-    var h = top() + '<div class="re-body">';
-    if (E.tab === 'edit' && E.rec.gdoc) h += '<div class="re-sign"><b>Hujjat Google Docs’da tahrirlanmoqda</b><p class="sub" style="margin:4px 0 8px">Google Docs’da matn va jadvallarni tuzating (Google avtomatik saqlaydi). Tugatgach shu yerga qaytib «Saqlash va PDF qilish» ni bosing — PDF avtomatik olinadi va imzolash qismi chiqadi.</p><a class="btn" href="' + esc(E.rec.gdoc) + '" target="_blank" rel="noopener">Google Docs’ni ochish</a></div>';
-    else if (E.tab === 'edit') h += (E.google && E.google.on ? '<div class="re-sign" style="margin:0 0 12px"><b>Google Docs’da tahrirlash</b><p class="sub" style="margin:4px 0 8px">Google Docs’ga o‘tib tahrirlashni xohlasangiz, hujjat sizning Google Drive’ingizda ochiladi. Shundan keyin sayt ichida tahrirlash yopiladi.</p><button class="btn" data-re="gopen"' + (E.busy ? ' disabled' : '') + '>Google Docs’da ochish</button></div>' : '') + '<p class="sub" style="margin-top:0">Matn va jadval katakchalarini to‘g‘ridan-to‘g‘ri tuzating. Tugatgach «Saqlash va PDF qilish» ni bosing — PDF avtomatik yangilanadi va imzolash qismi chiqadi.</p>' + E.blocks.map(blockHtml).join('');
-    else h += '<div style="height:70vh"><iframe src="/api/reports/' + esc(E.id) + '/pdf?ts=' + E.ts + '" title="PDF"></iframe></div><p class="muted" style="font-size:12px"><a href="/api/reports/' + esc(E.id) + '/pdf?dl=1" download>PDF ni yuklab olish</a> · <a href="/api/reports/' + esc(E.id) + '/pdf" target="_blank" rel="noopener">Yangi oynada ochish</a></p>' + (E.rec.status === 'Qoralama' ? (E.dirty ? '<p class="bad">O‘zgarishlar saqlanmagan. Avval «Tahrirlash» bo‘limida saqlang.</p>' : signPanel()) : '<p class="ok">Hujjat imzolangan: ' + esc(E.rec.signedBy || '') + '.' + (E.rec.drive ? ' PDF Google Drive’ga saqlandi: <a href="' + esc(E.rec.drive) + '" target="_blank" rel="noopener">Drive’da ochish</a>' : '') + '</p>');
-    ov.innerHTML = h + '</div>'; var nb = ov.querySelector('.re-body'); if (nb) nb.scrollTop = sc; var np = ov.querySelector('#reSignPw'); if (np && pwv) np.value = pwv;
-  }
-
-  function onInput(e) {
-    var t = e.target, f = t.getAttribute && t.getAttribute('data-f'); if (!f || !E) return;
-    var i = +t.getAttribute('data-i'), k = +t.getAttribute('data-k'), j = +t.getAttribute('data-j'), b = E.blocks[i], v = t.value; if (!b) return;
-    if (f === 'title' || f === 'sub' || f === 'text') b[f] = v; else if (f === 'pk') b.pairs[k][0] = v; else if (f === 'pv') b.pairs[k][1] = v; else if (f === 'who') b.who[k] = v; else if (f === 'hc') b.cols[k].h = v;
-    else if (f === 'c') { var r = b.rows[j]; (Array.isArray(r) ? r : r.cells)[k] = v; }
-    E.dirty = true;
-  }
-  function onClick(e) {
-    var t = e.target.closest ? e.target.closest('[data-re]') : null; if (!t || !E) return; var a = t.getAttribute('data-re'), i = +t.getAttribute('data-i'), j = +t.getAttribute('data-j'), k = +t.getAttribute('data-k');
-    if (a === 'close') { if (E.dirty && !confirm('Saqlanmagan o‘zgarishlar bor. Baribir yopilsinmi?')) return; close(); }
-    else if (a === 'tab') { E.tab = t.getAttribute('data-v'); draw(); }
-    else if (a === 'delb') { if (confirm('Bu blok o‘chirilsinmi?')) { E.blocks.splice(i, 1); E.dirty = true; draw(); } }
-    else if (a === 'addnote') { E.blocks.splice(i + 1, 0, { t: 'note', text: 'Izoh…' }); E.dirty = true; draw(); }
-    else if (a === 'delr') { E.blocks[i].rows.splice(j, 1); E.dirty = true; draw(); }
-    else if (a === 'addr') { var b = E.blocks[i]; b.rows.push(b.cols.map(function () { return ''; })); E.dirty = true; draw(); }
-    else if (a === 'delp') { E.blocks[i].pairs.splice(k, 1); E.dirty = true; draw(); }
-    else if (a === 'save') save(); else if (a === 'sign') sign(); else if (a === 'gopen') gopen();
-  }
-  function gopen() {
-    if (E.busy) return; if (E.dirty && !confirm('Sayt ichidagi saqlanmagan o‘zgarishlar Google hujjatiga o‘tmaydi. Davom etilsinmi?')) return;
-    var w = window.open('', '_blank'); E.busy = true; draw();
-    return B.api('POST', '/api/reports/' + E.id + '/gdoc', {}).then(function (r) { E.rec = r.rec; E.busy = false; E.dirty = false; if (w) w.location.href = r.rec.gdoc; draw(); }).catch(function (x) { if (w) w.close(); E.busy = false; msg(x.message); draw(); });
+  function startEdit(id) {
+    var li = ((ST.reps && ST.reps.list) || []).filter(function (x) { return x.id === id; })[0], o = ov(); E = { id: id, rec: { title: li ? li.title : id }, mode: 'edit', ov: o, busy: 'Word hujjati ochilmoqda…' }; drawEdit();
+    return B.api('POST', '/api/reports/' + id + '/edit', {}).then(function (d) {
+      return loadScript(d.api).then(function () {
+        if (!E || E.id !== id) return; E.busy = '';
+        var cfg = d.config; cfg.events = Object.assign({}, cfg.events, { onAppReady: function () { /* tayyor */ }, onError: function (ev) { msg('ONLYOFFICE xatosi: ' + ((ev && ev.data && (ev.data.errorDescription || ev.data.error)) || '')); } });
+        drawEdit(); E.ed = new window.DocsAPI.DocEditor('ooHost', cfg);
+      });
+    }).catch(function (x) { msg(x.message); closeAll(); });
   }
   function save() {
-    if (E.busy) return; E.busy = true; draw();
-    return B.api(E.rec.gdoc ? 'POST' : 'PUT', '/api/reports/' + E.id + (E.rec.gdoc ? '/gdoc/pdf' : '/doc'), E.rec.gdoc ? {} : { blocks: E.blocks }).then(function (r) { E.rec = r.rec; E.dirty = false; E.ts = Date.now(); E.tab = 'pdf'; E.busy = false; msg('Saqlandi, PDF yangilandi'); draw(); })
-      .catch(function (x) { E.busy = false; msg(x.message); draw(); });
+    if (E.busy) return; E.busy = 'Saqlanmoqda, PDF tayyorlanmoqda…'; var h = E.ov.querySelector('.re-main'); if (h) h.insertAdjacentHTML('beforeend', spin(E.busy)); E.ov.querySelectorAll('.re-top .ib').forEach(function (b) { b.disabled = true; });
+    return B.api('POST', '/api/reports/' + E.id + '/save', {}).then(function (r) { killEditor(); E.rec = r.rec; E.busy = ''; E.mode = 'pdf'; msg('Saqlandi — PDF tayyor'); ST.reps = undefined; drawPdf(); })
+      .catch(function (x) { E.busy = ''; msg(x.message); var sp = E.ov.querySelector('.re-spin'); if (sp) sp.parentNode.removeChild(sp); E.ov.querySelectorAll('.re-top .ib').forEach(function (b) { b.disabled = false; }); });
+  }
+  function reopen() { var id = E && E.id; if (!id) return; killEditor(); closeAll(true); startEdit(id); }
+  function cancel() { if (E.busy) return; if (!confirm('Saqlanmagan o‘zgarishlar bekor qilinsinmi?')) return; closeAll(); }
+
+  /* ---- 2) PDF ko'rinishi va parol bilan imzolash ---- */
+  function drawPdf() {
+    var r = E.rec, draft = r.status === 'Qoralama';
+    E.ov.innerHTML = bar(r, (draft && B.isAdmin() ? '<button class="ib" data-re="again" title="Qayta tahrirlash" aria-label="Qayta tahrirlash">' + ri('edit') + '</button><button class="ib bad" data-re="del" title="Qoralamani o‘chirish" aria-label="Qoralamani o‘chirish">' + ri('trash') + '</button>' : '') + B.ria('dl', 'PDF ni yuklab olish', '/api/reports/' + r.id + '/pdf?dl=1', true) + '<button class="ib" data-re="close" title="Yopish" aria-label="Yopish">' + ri('x') + '</button>') +
+      '<div class="re-main"><div class="re-fr"><iframe src="/api/reports/' + esc(E.id) + '/pdf?ts=' + Date.now() + '" title="PDF"></iframe></div>' + (E.busy ? spin(E.busy) : '') +
+      (draft && B.isAdmin() ? '<div class="re-sign"><span class="sub">Imzolasangiz har betga QR kod va elektron imzo qo‘yiladi, PDF Google Drive’ga saqlanadi va mijozga ko‘rinadi. Tasdiqlash uchun parolingizni kiriting.</span><input type="password" id="reSignPw" placeholder="Parolingiz" autocomplete="current-password"><button class="ib pri" data-re="sign" title="Imzolash" aria-label="Imzolash"' + (E.busy ? ' disabled' : '') + '>' + ri('sign') + '</button></div>' : (r.drive ? '<div class="re-sign"><span class="sub">Imzolangan: ' + esc(r.signedBy || '') + '</span>' + B.ria('drive', 'Google Drive’da ochish', r.drive) + '</div>' : '')) + '</div>';
+    var pw = E.ov.querySelector('#reSignPw'); if (pw) pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') sign(); });
   }
   function sign() {
-    var pw = E.ov.querySelector('#reSignPw'); if (!pw || !pw.value) { msg('Parolingizni kiriting.'); return; }
-    if (E.busy) return; E.busy = true;
-    return B.api('POST', '/api/reports/' + E.id + '/sign', { password: pw.value }).then(function (r) { E.rec = r.rec; E.busy = false; E.ts = Date.now(); msg('Hujjat imzolandi — mijozga ko‘rinadi'); ST.reps = undefined; draw(); B.rerender(); })
-      .catch(function (x) { E.busy = false; msg(x.message); draw(); });
+    var pw = E.ov.querySelector('#reSignPw'); if (!pw || !pw.value) { msg('Parolingizni kiriting.'); return; } if (E.busy) return;
+    E.busy = 'Imzolanmoqda va Google Drive’ga saqlanmoqda…'; var pv = pw.value, m = E.ov.querySelector('.re-main'); if (m) m.insertAdjacentHTML('beforeend', spin(E.busy));
+    return B.api('POST', '/api/reports/' + E.id + '/sign', { password: pv }).then(function (r) { E.rec = r.rec; E.busy = ''; ST.reps = undefined; msg('Hujjat imzolandi — Google Drive’ga saqlandi'); drawPdf(); B.rerender(); })
+      .catch(function (x) { E.busy = ''; msg(x.message); drawPdf(); var n = E.ov.querySelector('#reSignPw'); if (n) { n.value = pv; } });
   }
-  function close() { if (E && E.ov && E.ov.parentNode) E.ov.parentNode.removeChild(E.ov); E = null; document.body.style.overflow = ''; ST.reps = undefined; B.rerender(); }
+  function del() { if (!confirm('Bu qoralama o‘chirilsinmi?')) return; var id = E.id; return B.run(B.api('DELETE', '/api/reports/' + id), 'Qoralama o‘chirildi').then(function () { closeAll(); }); }
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest('[data-re]') : null; if (!t || !E) return; var a = t.getAttribute('data-re');
+    if (a === 'save') save(); else if (a === 'cancel') cancel(); else if (a === 'sign') sign(); else if (a === 'close') closeAll(); else if (a === 'del') del(); else if (a === 'again') reopen();
+  }
+  function closeAll(quiet) { killEditor(); var o = document.getElementById('repEd'); if (o && o.parentNode) o.parentNode.removeChild(o); E = null; document.body.style.overflow = ''; if (!quiet) { ST.reps = undefined; B.rerender(); } }
 
-  B.repEditOpen = function (id) {
-    css();
-    return B.api('GET', '/api/reports/' + id + '/doc').then(function (d) {
-      var ov = document.createElement('div'); ov.id = 'repEd'; document.body.appendChild(ov); document.body.style.overflow = 'hidden';
-      ov.addEventListener('input', onInput); ov.addEventListener('click', onClick);
-      E = { id: id, rec: d.rec, meta: d.meta, blocks: d.blocks, google: d.google, dirty: false, busy: false, tab: d.rec.status === 'Qoralama' ? 'edit' : 'pdf', ts: Date.now(), ov: ov }; draw();
-    }).catch(function (x) { msg(x.message); });
+  B.repEditOpen = startEdit;
+  B.repViewOpen = function (id) {          /* saqlangan qoralama: PDF ko'rish + imzolash */
+    return B.api('GET', '/api/reports').then(function (r) { var rec = (r.list || []).filter(function (x) { return x.id === id; })[0]; if (!rec) throw new Error('Hujjat topilmadi.'); E = { id: id, rec: rec, mode: 'pdf', ov: ov(), busy: '' }; drawPdf(); }).catch(function (x) { msg(x.message); });
   };
-  /* Google ulanishi kartasi (Hisobotlar sahifasi, admin) */
-  var GS = null, gLoading = false;
-  function gLoad() { if (gLoading) return; gLoading = true; B.api('GET', '/api/google/status').then(function (r) { GS = r; gLoading = false; B.rerender(); }).catch(function () { gLoading = false; GS = { on: false, configured: false, err: true }; }); }
+
+  /* ---- Integratsiyalar: Google Drive va ONLYOFFICE (ixcham) ---- */
+  var GS = null, OS = null, loading = false;
+  function load() {
+    if (loading) return; loading = true;
+    Promise.all([B.api('GET', '/api/google/status').catch(function () { return { on: false, configured: false }; }), B.api('GET', '/api/oo/status').catch(function () { return { on: false }; })]).then(function (a) { GS = a[0]; OS = a[1]; loading = false; B.rerender(); });
+  }
+  B.ooOn = function () { return !OS || OS.on; };
   B.googleCard = function () {
-    if (!GS) { gLoad(); return ''; }
-    var h = '<section class="card stack"><h2>Google Docs va Google Drive</h2>';
-    if (GS.on) h += '<p class="sub">Ulangan' + (GS.email ? ': <b>' + esc(GS.email) + '</b>' : '') + '. Hisobotlarni Google Docs’da tahrirlash mumkin; imzolangan PDF Drive’dagi «BARLOS hisobotlar» papkasiga saqlanadi.' + (GS.mock ? ' (sinov rejimi)' : '') + '</p>' + (GS.mock ? '' : '<div class="row"><button class="btn small ghost" data-act="gdisc">Uzish</button></div>');
-    else if (GS.configured) h += '<p class="sub">Hisobotlarni Google Docs’da tahrirlash va imzolangan PDFni Google Drive’ga saqlash uchun o‘z Google hisobingizni ulang. BARLOS faqat o‘zi yaratgan fayllarga kira oladi.</p><div class="row"><a class="btn" href="/api/google/connect">Google’ni ulash</a></div>';
-    else h += '<p class="sub">Google hali sozlanmagan. Serverdagi <code>.env</code> fayliga <code>GOOGLE_CLIENT_ID</code> va <code>GOOGLE_CLIENT_SECRET</code> yozilishi kerak (QOLLANMA.md → «Google’ni ulash»). Google’dagi «Authorized redirect URI» maydoniga quyidagi manzil yoziladi:<br><code>' + esc(GS.redirect || '') + '</code></p>';
-    return h + '</section>';
+    if (!GS) { load(); return ''; }
+    var g = GS.on ? '<span class="ri"><span class="si">' + ri('drive') + '</span><span><span class="dot on"></span> Google Drive' + (GS.email ? ' · ' + esc(GS.email) : '') + (GS.mock ? ' (sinov)' : '') + '</span>' + (GS.mock ? '' : ' <button class="ib" data-act="gdisc" title="Google’ni uzish" aria-label="Google’ni uzish">' + ri('unlink') + '</button>') + '</span>'
+      : '<span class="ri"><span class="si">' + ri('drive') + '</span><span><span class="dot"></span> Google Drive ulanmagan</span>' + (GS.configured ? ' <a class="ib pri" href="/api/google/connect" title="Google’ni ulash" aria-label="Google’ni ulash">' + ri('link') + '</a>' : '') + '</span>';
+    var o = '<span class="ri"><span class="si">' + ri('doc') + '</span><span><span class="dot' + (OS && OS.on && OS.ok ? ' on' : '') + '"></span> ONLYOFFICE' + (OS && OS.on ? (OS.ok ? '' : ' · javob bermayapti') : ' ulanmagan') + '</span></span>';
+    var hint = (!GS.on && !GS.configured ? '<p class="mini muted" style="margin:6px 0 0">Google sozlanmagan: <code>.env</code> ga GOOGLE_CLIENT_ID va GOOGLE_CLIENT_SECRET yozing; Google’dagi redirect manzil: <code>' + esc(GS.redirect || '') + '</code></p>' : '') + (OS && !OS.on ? '<p class="mini muted" style="margin:6px 0 0">Tahrirlash uchun <code>.env</code> ga ONLYOFFICE_URL yozilishi kerak (QOLLANMA.md).</p>' : '');
+    return '<section class="card"><div class="rint">' + g + o + '</div>' + hint + '</section>';
   };
   B.acts.gdisc = function () { if (!confirm('Google ulanishi uzilsinmi? Drive’dagi fayllar o‘chmaydi.')) return; return B.run(B.api('POST', '/api/google/disconnect', {}), 'Google uzildi').then(function () { GS = null; B.rerender(); }); };
   if (/google=ok/.test(location.hash)) setTimeout(function () { msg('Google hisobingiz ulandi'); }, 1500); else if (/google=bekor/.test(location.hash)) setTimeout(function () { msg('Google ulanishi bekor qilindi'); }, 1500);
-  B.acts.repedit = function (el) { return B.repEditOpen(el.getAttribute('data-v')); };
-  B.acts.repdel = function (el) {
-    if (!confirm('Bu qoralama o‘chirilsinmi?')) return;
-    return B.run(B.api('DELETE', '/api/reports/' + el.getAttribute('data-v')), 'Qoralama o‘chirildi').then(function () { ST.reps = undefined; B.rerender(); });
-  };
+  B.acts.repedit = function (el) { return startEdit(el.getAttribute('data-v')); };
+  B.acts.repview = function (el) { return B.repViewOpen(el.getAttribute('data-v')); };
   B.acts.repregen = function (el) {
     var b = { kind: el.getAttribute('data-k'), ref: el.getAttribute('data-r'), acc: el.getAttribute('data-a') || undefined };
-    return B.run(B.api('POST', '/api/reports/generate', b), 'Yangi qoralama tayyorlandi — «Tahrirlash va imzolash» ni bosing').then(function () { ST.reps = undefined; B.rerender(); });
+    return B.run(B.api('POST', '/api/reports/generate', b), 'Yangi qoralama tayyorlandi').then(function () { ST.reps = undefined; B.rerender(); });
   };
 })(window.B);

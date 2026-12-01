@@ -599,18 +599,21 @@
     if (!list.length) return '<p class="muted">Hali hujjat yo‘q. Hisobotlar davr tugagach avtomatik tayyorlanadi va imzolangach shu yerda ko‘rinadi.</p>';
     var adm = B.isAdmin();
     function state(r) {
-      if (r.status === 'Qoralama') return '<span class="pill p-w">Qoralama</span><div class="mini muted">' + (r.editedBy ? 'Tuzatgan: ' + esc(r.editedBy) : 'Tekshirilmagan') + '</div>';
       if (r.legacy) return '<span class="pill p-a">Imzosiz (eski)</span>';
-      return '<span class="pill p-g">Imzolangan</span><div class="mini muted">' + esc(r.signedBy) + ' · ' + fdt(r.signedAt) + '</div>';
+      if (!adm) return '<span class="pill p-g">Imzolangan</span><div class="mini muted">' + esc(r.signedBy) + ' · ' + fdt(r.signedAt) + '</div>';
+      return B.repSteps(r) + (r.status === 'Imzolangan' ? '<div class="mini muted">' + esc(r.signedBy) + ' · ' + fdt(r.signedAt) + '</div>' : '');
     }
     function acts(r) {
-      var v = '<a class="btn small ghost" href="/api/reports/' + r.id + '/pdf" target="_blank" rel="noopener">Ko‘rish</a> <a class="btn small ghost" href="/api/reports/' + r.id + '/pdf?dl=1" download>Yuklab olish</a>';
-      if (adm && r.status === 'Qoralama') v = '<button class="btn small" data-act="repedit" data-v="' + r.id + '">Tahrirlash va imzolash</button> ' + v + ' <button class="btn small ghost" data-act="repdel" data-v="' + r.id + '">O‘chirish</button>';
-      else if (adm && r.legacy && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += ' <button class="btn small ghost" data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '">Qayta tayyorlash</button>';
-      else if (adm && r.status === 'Imzolangan') v += ' <a class="btn small ghost" href="/verify/' + r.id + '?h=" target="_blank" rel="noopener">QR tekshiruv</a> <button class="btn small ghost" data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '" title="Yangi versiya qoralamasi">Yangi versiya</button>';
-      return v;
+      var pdf = '/api/reports/' + r.id + '/pdf', v = B.ria('eye', 'Ko‘rish', pdf) + B.ria('dl', 'Yuklab olish', pdf + '?dl=1', true);
+      if (adm && r.status === 'Qoralama') {
+        var ready = r.pdfAt || !B.ooOn();            /* PDF tayyor bo'lgandan keyingina imzolash chiqadi */
+        v = B.rib('edit', 'Tahrirlash', 'data-act="repedit" data-v="' + r.id + '"', ready ? '' : 'pri') + (ready ? B.rib('eye', 'PDF ni ko‘rish', 'data-act="repview" data-v="' + r.id + '"') + B.rib('sign', 'Imzolash', 'data-act="repview" data-v="' + r.id + '"', 'pri') : '');
+      } else if (adm && r.status === 'Imzolangan' && r.drive) v += B.ria('drive', 'Google Drive’da ochish', r.drive);
+      if (adm && r.status === 'Imzolangan' && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += B.rib('ref', 'Yangi versiya (qoralama)', 'data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '"');
+      else if (adm && r.legacy && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += B.rib('ref', 'Qayta tayyorlash', 'data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '"');
+      return '<span class="ibs">' + v + '</span>';
     }
-    return chips + '<div class="tw"><table style="min-width:640px"><thead><tr><th>Hujjat</th>' + (showWho ? '<th>Mijoz</th>' : '') + '<th>Holati</th><th>Tayyorlangan</th><th class="n">Hajmi</th><th></th></tr></thead><tbody>' + list.map(function (r) {
+    return chips + '<div class="tw"><table style="min-width:640px"><thead><tr><th>Hujjat</th>' + (showWho ? '<th>Mijoz</th>' : '') + '<th>Bosqich</th><th>Sana</th><th class="n">Hajmi</th><th></th></tr></thead><tbody>' + list.map(function (r) {
       return '<tr><td><b>' + esc(r.title) + '</b>' + (r.ver > 1 ? ' <span class="st">v' + r.ver + '</span>' : '') + '</td>' + (showWho ? '<td>' + esc(r.name || '') + '</td>' : '') + '<td>' + state(r) + '</td><td>' + fdt(r.t) + '</td><td class="n">' + Math.max(1, Math.round(r.size / 1024)) + ' KB</td><td class="n">' + acts(r) + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   }
@@ -618,14 +621,14 @@
     var R = repLoad(), me = D().me, admin = B.isAdmin(), h = '<div class="stack">';
     if (!R) return h + '<section class="card"><p class="sub">Yuklanmoqda…</p></section></div>';
     var admDocs = R.list.filter(function (r) { return r.scope === 'admin'; }), cl = R.list.filter(function (r) { return r.scope === 'client'; });
-    h += '<div class="notice" style="background:var(--accent-soft);color:var(--accent)">Hisobotlar avtomatik tayyorlanadi (oylik, har chorak, yillik) va avval QORALAMA bo‘ladi. Siz tekshirib, kerak bo‘lsa saytning o‘zida tuzatasiz, so‘ng imzolaysiz — shundan keyingina mijozga ko‘rinadi. Eski hujjatlar o‘chirilmaydi.</div>';
+    h += '<div class="notice" style="background:var(--accent-soft);color:var(--accent)">Hisobotlar avtomatik qoralama bo‘ladi. Tahrirlang, saqlang (PDF avtomatik), parol bilan imzolang — shundan keyin mijozga ko‘rinadi.</div>';
     if (admin) {
       h += (B.googleCard ? B.googleCard() : '');
-      h += '<section class="card stack"><h2>Soliq va NAPP hujjatlari</h2><p class="sub">Har chorak tugagach avtomatik tayyorlanadi (NAPP: F1, F2, F8; soliq: F6 va mijoz daromadlari jamlanmasi). Faqat admin ko‘radi.</p>' + repTable(admDocs, false) + '</section>';
+      h += '<section class="card stack"><h2>Soliq va NAPP hujjatlari</h2><p class="sub">Faqat admin ko‘radi.</p>' + repTable(admDocs, false) + '</section>';
       var accs = D().accounts.filter(function (a) { return !a.archived; });
-      h += '<section class="card stack"><h2>Hozir tayyorlash</h2><p class="sub">Istalgan davr uchun qo‘lda tayyorlash. Yangi versiya qo‘shiladi, eskisi saqlanadi. Davr: oylik 2026-10, chorak 2026-Q3, yillik 2026.</p><form data-form="repgen" class="stack"><div class="form-grid">' +
+      h += '<section class="card stack"><h2>Hozir tayyorlash</h2><p class="sub">Davr: 2026-10 · 2026-Q3 · 2026</p><form data-form="repgen" class="stack"><div class="form-grid">' +
         fld('Hujjat turi', sel('rg_kind', [['chorak', 'Mijozga: chorak hisoboti'], ['oylik', 'Mijozga: oylik hisobot'], ['yillik', 'Mijozga: yillik hisobot va soliq ma’lumotnomasi'], ['napp', 'NAPPga hisobot (F1, F2, F8)'], ['soliq', 'Soliq organiga (F6, F7)']], 'chorak')) + fld('Davr', '<input type="text" placeholder="2026-Q3"' + bind('rg_ref') + '>') +
-        fld('Hisob (mijozga tayyorlanganda)', sel('rg_acc', [['', 'Barcha hisoblar']].concat(accs.map(function (a) { return [a.id, a.owner + ' · ' + a.name]; })), '')) + '</div><div class="row"><button class="btn" type="submit">Tayyorlash</button></div></form></section>';
+        fld('Hisob (mijozga tayyorlanganda)', sel('rg_acc', [['', 'Barcha hisoblar']].concat(accs.map(function (a) { return [a.id, a.owner + ' · ' + a.name]; })), '')) + '</div><div class="row"><button class="ib pri" type="submit" title="Tayyorlash" aria-label="Tayyorlash">' + B.ri('doc') + '</button></div></form></section>';
       h += '<section class="card stack"><h2>Mijozlarga tayyorlangan hisobotlar</h2>' + repTable(cl, true) + '</section>';
     } else {
       h += '<section class="card stack"><h2>Hisobotlarim</h2>' + repTable(cl, B.isStaff()) + '</section>';
