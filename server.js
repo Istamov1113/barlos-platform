@@ -19,6 +19,7 @@ const quarters = require('./src/quarters');
 const exchanges = require('./src/exchanges');
 const bankpay = require('./src/bankpay');
 const google = require('./src/google');
+const onlyoffice = require('./src/onlyoffice');
 const Core = require('./public/core.js');
 const Ind = require('./public/indicators.js');
 
@@ -33,7 +34,6 @@ app.use((req, res, next) => {
 });
 app.use('/api/history/import', express.json({ limit: '40mb' }));
 app.use('/api/webhook', express.urlencoded({ extended: false, limit: '50kb' }));
-app.use('/api/reports', (req, res, next) => /\/doc$/.test(req.path) ? express.json({ limit: '8mb' })(req, res, next) : next());   /* hisobot tahriri katta bo'lishi mumkin */
 app.use(express.json({ limit: '300kb', verify: (req, res, buf) => { if (req.url.indexOf('/api/webhook') === 0) req.rawBody = buf.toString('utf8'); } }));
 app.use(express.text({ type: ['text/*'], limit: '50kb' }));
 app.use('/api', auth.middleware);
@@ -105,7 +105,7 @@ function AU(req, action, detail, who) {
   const u = req && req.user, ua = auth.parseUA(req && req.headers && req.headers['user-agent']);
   db.put('audit', { id: 'L' + (100000 + db.seq('log')), t: now(), ip: (req && req.ip) || '', dev: ua.dev, os: ua.os, br: ua.br, uid: u ? u.id : '', actor: who || (u ? (u.name || u.email) : '—'), email: u ? u.email : '', role: u ? u.role : '', action, detail: String(detail || '').slice(0, 600) });
 }
-const ACTIONS = [[/^\/reports\/[^/]+\/gdoc$/, 'Hisobotni Google Docs’da ochdi'], [/^\/reports\/[^/]+\/gdoc\/pdf$/, 'Google Docs’dan PDF oldi'], [/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/doc$/, 'Hisobotni tahrirladi'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
+const ACTIONS = [[/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/edit$/, 'Hisobotni tahrirlashni ochdi'], [/^\/reports\/[^/]+\/save$/, 'Hisobotni saqladi (PDF)'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
   [/^\/sessions\/end$/, 'Seansni tugatdi'], [/^\/users\/[^/]+$/, 'Foydalanuvchini o‘zgartirdi'], [/^\/assets$/, 'Aktivni saqladi'], [/^\/accounts$/, 'Hisob ochdi'], [/^\/accounts\/[^/]+$/, 'Hisob sozlamasini o‘zgartirdi'],
   [/^\/tx$/, 'Tranzaksiya kiritdi'], [/^\/tx\/[^/]+\/void$/, 'Tranzaksiyani bekor qildi'], [/^\/tx\/[^/]+\/edit$/, 'Tranzaksiyani tahrirladi'], [/^\/transfers$/, 'Ichki o‘tkazma bajardi'],
   [/^\/wd$/, 'Yechish so‘rovi yubordi'], [/^\/wd\/[^/]+$/, 'Yechish so‘rovini ko‘rib chiqdi'], [/^\/dep$/, 'Depozit so‘rovi yaratdi'], [/^\/dep\/[^/]+\/check$/, 'Karta to‘lovi holatini tekshirdi'], [/^\/dep\/[^/]+\/received$/, 'Karta to‘lovi bank hisobiga tushganini tasdiqladi'], [/^\/dep\/[^/]+\/(paid|cancel)$/, 'Depozit so‘rovini yangiladi'], [/^\/dep\/[^/]+$/, 'Depozit so‘rovini ko‘rib chiqdi'],
@@ -147,7 +147,7 @@ app.get('/api/consents', A, wrap((req, res) => {
 }));
 
 /* ---------------- Hisobotlar (PDF) ---------------- */
-const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash, status: r.status || 'Imzolangan', legacy: !r.status, signedBy: r.signed ? r.signed.by : '', signedAt: r.signed ? r.signed.t : 0, editedBy: r.edited ? r.edited.by : '', editedAt: r.edited ? r.edited.t : 0, gdoc: r.gdoc ? r.gdoc.url : '', drive: r.drive ? r.drive.link : '' });
+const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash, status: r.status || 'Imzolangan', legacy: !r.status, signedBy: r.signed ? r.signed.by : '', signedAt: r.signed ? r.signed.t : 0, editedBy: r.edited ? r.edited.by : '', editedAt: r.edited ? r.edited.t : 0, pdfAt: r.pdfAt || 0, drive: r.drive ? r.drive.link : '' });
 const myAccIds = u => db.all('accounts').filter(a => a.uid === u.id).map(a => a.id);
 app.get('/api/reports', ANY, wrap((req, res) => { res.json({ list: reports.listFor(req.user, myAccIds(req.user)).map(repPub).slice(0, 1000), conf: req.user.role === 'admin' ? reports.conf(settings()) : undefined }); }));
 app.get('/api/reports/:id/pdf', ANY, wrap((req, res) => {
@@ -166,22 +166,28 @@ app.post('/api/reports/generate', A, wrap(async (req, res) => {
   else { const ids = b.acc ? [String(b.acc)] : S.accounts.filter(a => !a.archived && S.tx.some(t => t.acc === a.id)).map(a => a.id); for (const id of ids) made.push(await reports.generate(S, st, kind, ref, id, { force: true })); }
   res.json({ ok: true, made: made.filter(Boolean).map(repPub) });
 }));
-/* Qoralamani saytda tahrirlash: tarkib bloklar ko'rinishida olinadi va saqlanadi (PDF avtomatik qayta yaratiladi) */
-app.get('/api/reports/:id/doc', A, wrap((req, res) => {
-  const rec = db.get('reports', req.params.id), d = db.get('repdoc', req.params.id); if (!rec || !d) throw bad('Bu hujjatni saytda tahrirlab bo‘lmaydi (eski hujjat). «Qayta tayyorlash» ni bosing.', 404);
-  res.json({ rec: repPub(rec), meta: d.meta, blocks: d.blocks, google: google.status() });
+/* ONLYOFFICE: qoralamani Word kabi tahrirlash. "edit" — tahrirlagich sozlamasi; "save" — saqlash va PDF yasash */
+const ooBase = req => bankpay.publicUrl(req);
+app.post('/api/reports/:id/edit', A, wrap(async (req, res) => { const e = await reports.editSession(req.params.id, req.user, ooBase(req)); req.ad = 'Hisobot tahrirlash ochildi: ' + req.params.id; res.json(e); }));
+app.post('/api/reports/:id/save', A, wrap(async (req, res) => { const rec = await reports.saveNow(req.params.id, ooBase(req)); req.ad = 'Hisobot saqlandi va PDF qilindi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
+app.get('/api/oo/status', A, wrap(async (req, res) => res.json(Object.assign(onlyoffice.status(), { ok: await onlyoffice.ping() }))));
+app.get('/api/oo/file/:id', wrap((req, res) => {          /* ONLYOFFICE serveri uchun (vaqtinchalik imzolangan havola) */
+  if (!onlyoffice.linkOk(req.params.id, 'file', req.query)) throw bad('Havola yaroqsiz.', 403);
+  const rec = db.get('reports', req.params.id), f = rec && reports.docxPath(rec); if (!rec || !require('fs').existsSync(f)) throw bad('Fayl topilmadi.', 404);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); require('fs').createReadStream(f).pipe(res);
 }));
-app.put('/api/reports/:id/doc', A, wrap(async (req, res) => {
-  const rec = await reports.saveDraft(req.params.id, (req.body || {}).blocks, req.user.name || req.user.email); req.ad = 'Hisobot tahrirlandi: ' + rec.id + ' · ' + rec.title; res.json({ ok: true, rec: repPub(rec) });
+app.post('/api/oo/callback/:id', wrap(async (req, res) => {
+  if (!onlyoffice.linkOk(req.params.id, 'cb', req.query) || !onlyoffice.verifyIncoming(req)) return res.status(403).json({ error: 1 });
+  try { await reports.ooCallback(req.params.id, req.body || {}, ooBase(req)); res.json({ error: 0 }); } catch (e) { console.error('ONLYOFFICE callback:', e.message); res.json({ error: 1 }); }
 }));
 app.post('/api/reports/:id/sign', A, wrap(async (req, res) => {
   const b = req.body || {}; if (!auth.checkPw(String(b.password || ''), req.user.hash)) throw bad('Imzolash uchun parol noto‘g‘ri.', 403);
-  const rec = await reports.sign(req.params.id, req.user, bankpay.publicUrl(req)); req.ad = 'Hisobot imzolandi: ' + rec.id + ' · ' + rec.title;
+  const rec = await reports.sign(req.params.id, req.user); req.ad = 'Hisobot imzolandi: ' + rec.id + ' · ' + rec.title;
   if (rec.scope === 'client' && rec.uid) db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: rec.uid, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: 'Yangi hisobot tayyor va imzolangan: ' + rec.title + '. Hisobotlar sahifasidan PDF ni oching.', signal: '' });
   res.json({ ok: true, rec: repPub(rec) });
 }));
 app.delete('/api/reports/:id', A, wrap((req, res) => { const r = reports.removeDraft(req.params.id); req.ad = 'Qoralama o‘chirildi: ' + r.id + ' · ' + r.title; res.json({ ok: true }); }));
-/* Google Docs/Drive: admin o'z Google hisobini ulaydi; hisobot Docs'da tahrirlanadi, PDF Drive'ga saqlanadi */
+/* Google Drive: admin o'z Google hisobini ulaydi; imzolangan PDF Drive'ga saqlanadi */
 app.get('/api/google/status', A, wrap((req, res) => res.json(Object.assign(google.status(), { redirect: bankpay.publicUrl(req) + '/api/google/callback' }))));
 app.get('/api/google/connect', A, wrap((req, res) => res.redirect(google.authUrl(bankpay.publicUrl(req) + '/api/google/callback', req.user.id))));
 app.get('/api/google/callback', ANY, wrap(async (req, res) => {
@@ -190,8 +196,6 @@ app.get('/api/google/callback', ANY, wrap(async (req, res) => {
   await google.callback(req.query.code, req.query.state, bankpay.publicUrl(req) + '/api/google/callback', req.user.id); res.redirect('/#/hujjat?google=ok');
 }));
 app.post('/api/google/disconnect', A, wrap((req, res) => { google.disconnect(); res.json({ ok: true }); }));
-app.post('/api/reports/:id/gdoc', A, wrap(async (req, res) => { const rec = await reports.gdocOpen(req.params.id); req.ad = 'Google Docs ochildi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
-app.post('/api/reports/:id/gdoc/pdf', A, wrap(async (req, res) => { const rec = await reports.gdocPdf(req.params.id, req.user.name || req.user.email); req.ad = 'Google Docs’dan PDF olindi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
 /* QR kod ochadigan ommaviy tekshiruv sahifasi (kirish talab qilinmaydi; mijoz ismi va summalar ko'rsatilmaydi) */
 const KIND_UZ = { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot', napp: 'NAPPga hisobot', soliq: 'Soliq organiga hisob' };
 app.get('/api/repverify/:id', wrap((req, res) => res.json(reports.verifyInfo(req.params.id, String(req.query.h || '')))));
@@ -206,7 +210,7 @@ app.get('/verify/:id', wrap((req, res) => {
   res.status(v.ok ? 200 : 404).type('html').send('<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BARLOS — hujjatni tekshirish</title><style>body{font-family:system-ui,Arial,sans-serif;background:#15120B;color:#F3EBD3;margin:0;padding:24px}.c{max-width:520px;margin:30px auto;background:#1E1A10;border:1px solid #B8902E;border-radius:12px;padding:24px}h1{color:#B8902E;font-size:20px;margin:0 0 4px;letter-spacing:2px}.ok{color:#4CC38A;font-weight:700;font-size:18px;margin:16px 0}.no{color:#F0776C;font-weight:700;font-size:18px;margin:16px 0}dl{margin:0}dt{color:#9C9276;font-size:12px;margin-top:12px}dd{margin:2px 0 0;font-weight:600;word-break:break-all}small{color:#9C9276}</style><div class="c"><h1>BARLOS</h1><small>Elektron imzoni tekshirish</small>' +
     (!v.ok ? '<p class="no">Bunday imzolangan hujjat topilmadi.</p><small>QR kod noto‘g‘ri yoki hujjat hali imzolanmagan.</small>' :
       (good ? '<p class="ok">✔ Hujjat haqiqiy va imzolangandan keyin o‘zgarmagan</p>' : '<p class="no">✖ Diqqat: hujjat kodi mos kelmadi yoki fayl o‘zgargan</p>') +
-      '<dl><dt>Hujjat</dt><dd>' + e(KIND_UZ[v.kind] || v.kind) + ' · ' + e(v.ref) + '</dd><dt>Hujjat raqami</dt><dd>' + e(v.id) + ' · versiya ' + v.ver + '</dd><dt>Imzolagan</dt><dd>' + e(v.signedBy) + '</dd><dt>Imzolangan vaqt</dt><dd>' + e(dt) + '</dd><dt>Nazorat kodi</dt><dd>' + e(v.code) + '</dd></dl>' + (good ? '<p style="margin-top:18px"><a style="color:#B8902E;font-weight:700" href="' + (google.status().isPublic && v.drive ? e(v.drive) : '/verify/' + e(v.id) + '/pdf?h=' + e(v.code)) + '">PDF hujjatni ochish</a></p>' : '')) + '</div></html>');
+      '<dl><dt>Hujjat</dt><dd>' + e(KIND_UZ[v.kind] || v.kind) + ' · ' + e(v.ref) + '</dd><dt>Hujjat raqami</dt><dd>' + e(v.id) + ' · versiya ' + v.ver + '</dd><dt>Imzolagan</dt><dd>' + e(v.signedBy) + '</dd><dt>Imzolangan vaqt</dt><dd>' + e(dt) + '</dd><dt>Nazorat kodi</dt><dd>' + e(v.code) + '</dd></dl>' + (good ? '<p style="margin-top:18px"><a style="color:#B8902E;font-weight:700" href="' + (v.drive ? e(v.drive) : '/verify/' + e(v.id) + '/pdf?h=' + e(v.code)) + '">PDF hujjatni ochish</a></p>' : '')) + '</div></html>');
 }));
 let repBusy = false;
 async function reportLoop() {

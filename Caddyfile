@@ -2,3 +2,7 @@
 	encode gzip
 	reverse_proxy app:3000
 }
+
+office.{$DOMAIN} {
+	reverse_proxy onlyoffice:80
+}

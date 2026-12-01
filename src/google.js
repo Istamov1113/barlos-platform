@@ -1,12 +1,10 @@
 'use strict';
-/* BARLOS — Google Docs va Google Drive bilan ishlash (admin o'z Google hisobini ulaydi).
-   Oqim: hisobot -> Google Docs hujjati (admin tahrirlaydi) -> PDF -> har betga QR -> PDF Google Drive'ga saqlanadi.
+/* BARLOS — Google Drive: imzolangan PDF hujjatlar admin o'z Google hisobiga saqlanadi.
+   QR kod shu Drive faylining havolasiga olib boradi, shuning uchun fayl "havola bilan hamma ochadi" qilib yuklanadi.
    Kirish: OAuth (bir marta "Google'ni ulash"). Ruxsat doirasi: faqat BARLOS o'zi yaratgan fayllar (drive.file).
-   .env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL;  ixtiyoriy: GOOGLE_PUBLIC=1 (Drive PDF "havola bilan ochiladi").
-   Sinov rejimi (faqat GOOGLE_MOCK=1): Google o'rniga xotiradagi soxta Google. */
+   .env: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, PUBLIC_URL.  Sinov rejimi (faqat GOOGLE_MOCK=1): soxta Google. */
 const crypto = require('crypto');
 const db = require('./db');
-const DP = require('./docpdf');
 
 const env = n => (process.env[n] || '').trim();
 const bad = (m, code) => { const e = new Error(m); e.http = code || 400; return e; };
@@ -14,33 +12,15 @@ const mockOn = () => process.env.GOOGLE_MOCK === '1';
 const cfg = () => db.get('gcfg', 'main');
 const configured = () => !!(env('GOOGLE_CLIENT_ID') && env('GOOGLE_CLIENT_SECRET'));
 const ready = () => mockOn() || !!(cfg() && cfg().refresh);
-const status = () => ({ on: ready(), configured: mockOn() || configured(), mock: mockOn(), email: mockOn() ? 'sinov@example.test' : ((cfg() || {}).email || ''), isPublic: env('GOOGLE_PUBLIC') === '1' });
+const status = () => ({ on: ready(), configured: mockOn() || configured(), mock: mockOn(), email: mockOn() ? 'sinov@example.test' : ((cfg() || {}).email || '')});
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-/* ---------- hisobot bloklari -> Google Docs'ga o'tadigan HTML ---------- */
-function htmlFromBlocks(blocks, meta) {
-  const out = ['<html><head><meta charset="utf-8"><title>' + esc((meta && meta.title) || 'Hisobot') + '</title></head><body style="font-family:Arial;font-size:10pt">'];
-  blocks.forEach(b => {
-    if (b.t === 'header') out.push('<p style="font-size:9pt;color:#B8902E"><b>BARLOS</b> · Investitsiya aktivlarining ishonchli boshqaruvchisi</p><h1 style="font-size:16pt">' + esc(b.title) + '</h1>' + (b.sub ? '<p style="color:#6B6350">' + esc(b.sub) + '</p>' : ''));
-    else if (b.t === 'h2') out.push('<h2 style="font-size:12pt;color:#B8902E">' + esc(b.text) + '</h2>');
-    else if (b.t === 'note') out.push('<p style="font-size:8pt;color:' + (b.col || '#6B6350') + '">' + esc(b.text).replace(/\n/g, '<br>') + '</p>');
-    else if (b.t === 'kv') out.push('<table style="border-collapse:collapse">' + b.pairs.map(p => '<tr><td style="color:#6B6350;padding:2px 8px 2px 0">' + esc(p[0]) + '</td><td><b' + (p[2] ? ' style="color:' + p[2] + '"' : '') + '>' + esc(p[1]) + '</b></td></tr>').join('') + '</table><p></p>');
-    else if (b.t === 'table') {
-      const al = c => c.a === 'r' ? 'right' : c.a === 'c' ? 'center' : 'left', fs = ((b.opt && b.opt.fs) || 8) + 1;
-      out.push('<table style="border-collapse:collapse;width:100%;font-size:' + fs + 'pt" border="1" cellpadding="3"><tr>' + b.cols.map(c => '<td style="background:#15120B;color:#FFFFFF;text-align:' + al(c) + '"><b>' + esc(c.h) + '</b></td>').join('') + '</tr>' +
-        b.rows.map(r => { const cells = Array.isArray(r) ? r : r.cells, o = Array.isArray(r) ? {} : r; return '<tr>' + cells.map((c, i) => '<td style="text-align:' + al(b.cols[i] || {}) + (o.shade ? ';background:#F6F1E3' : '') + (o.color ? ';color:' + o.color : '') + '">' + (o.b ? '<b>' + esc(c) + '</b>' : esc(c)) + '</td>').join('') + '</tr>'; }).join('') + '</table><p></p>');
-    } else if (b.t === 'sign') out.push('<p><br></p><table style="width:100%"><tr>' + b.who.map(w => '<td style="border-top:1px solid #666;color:#6B6350;font-size:8pt">' + esc(w) + '</td><td>&nbsp;&nbsp;&nbsp;&nbsp;</td>').join('') + '</tr></table>');
-  });
-  return out.join('\n') + '</body></html>';
-}
-
 /* ---------- soxta Google (faqat sinov uchun) ---------- */
-const mk = { docs: new Map(), files: new Map(), n: 0 };
+const mk = { files: new Map(), n: 0 };
 const mock = {
-  async createDoc(title, html, ctx) { const id = 'MOCKDOC' + (++mk.n); mk.docs.set(id, { title, html, blocks: JSON.parse(JSON.stringify(ctx.blocks)), meta: ctx.meta }); return { id, url: 'https://docs.google.com/document/d/' + id + '/edit' }; },
-  async exportPdf(id) { const d = mk.docs.get(id); if (!d) throw bad('Google hujjati topilmadi.', 404); return DP.render(d.blocks, d.meta, { reserve: true, blank: true }); },
-  async uploadPdf(name, buf) { const id = 'MOCKPDF' + (++mk.n); mk.files.set(id, { name, size: buf.length }); return { id, link: 'https://drive.google.com/file/d/' + id + '/view' }; },
-  edit(id, fn) { fn(mk.docs.get(id).blocks); }
+  async newId() { return 'MOCKPDF' + (++mk.n); },
+  async uploadPdf(name, buf, id) { mk.files.set(id, { name, buf }); return { id, link: 'https://drive.google.com/file/d/' + id + '/view' }; },
+  file: id => (mk.files.get(id) || {}).buf
 };
 
 /* ---------- haqiqiy Google ---------- */
@@ -71,17 +51,12 @@ async function folder() {
   c.folder = j.id; db.put('gcfg', c); return j.id;
 }
 const real = {
-  async createDoc(title, html) {
-    const f = await folder(), m = multipart({ name: title, mimeType: 'application/vnd.google-apps.document', parents: [f] }, 'text/html; charset=UTF-8', html);
+  async newId() { const j = await (await gfetch(U.drive() + '/files/generateIds?count=1&space=drive', { headers: await auth() })).json(); if (!j.ids || !j.ids[0]) throw bad('Google fayl raqami bermadi.', 502); return j.ids[0]; },
+  async uploadPdf(name, buf, id) {
+    const f = await folder(), m = multipart({ id, name, mimeType: 'application/pdf', parents: [f] }, 'application/pdf', buf);
     const j = await (await gfetch(U.up() + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: Object.assign({ 'Content-Type': m.ct }, await auth()), body: m.body })).json();
-    return { id: j.id, url: 'https://docs.google.com/document/d/' + j.id + '/edit' };
-  },
-  async exportPdf(id) { const r = await gfetch(U.drive() + '/files/' + encodeURIComponent(id) + '/export?mimeType=application%2Fpdf', { headers: await auth() }); return Buffer.from(await r.arrayBuffer()); },
-  async uploadPdf(name, buf) {
-    const f = await folder(), m = multipart({ name, mimeType: 'application/pdf', parents: [f] }, 'application/pdf', buf);
-    const j = await (await gfetch(U.up() + '/files?uploadType=multipart&fields=id,webViewLink', { method: 'POST', headers: Object.assign({ 'Content-Type': m.ct }, await auth()), body: m.body })).json();
-    if (env('GOOGLE_PUBLIC') === '1') await gfetch(U.drive() + '/files/' + j.id + '/permissions', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await auth()), body: JSON.stringify({ role: 'reader', type: 'anyone' }) });
-    return { id: j.id, link: j.webViewLink || ('https://drive.google.com/file/d/' + j.id + '/view') };
+    await gfetch(U.drive() + '/files/' + j.id + '/permissions', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, await auth()), body: JSON.stringify({ role: 'reader', type: 'anyone' }) });   /* QR kod ochilishi uchun */
+    return { id: j.id, link: 'https://drive.google.com/file/d/' + j.id + '/view' };
   }
 };
 const api = () => { if (!ready()) throw bad('Google ulanmagan. Hisobotlar sahifasida «Google’ni ulash» ni bosing.', 409); return mockOn() ? mock : real; };
@@ -104,7 +79,6 @@ async function callback(code, state, redirect, uid) {
 function disconnect() { db.del('gcfg', 'main'); tokC = { t: '', exp: 0 }; }
 
 module.exports = {
-  status, ready, authUrl, callback, disconnect, htmlFromBlocks,
-  createDoc: async (title, blocks, meta) => api().createDoc(title, htmlFromBlocks(blocks, meta), { blocks, meta }),
-  exportPdf: async id => api().exportPdf(id), uploadPdf: async (name, buf) => api().uploadPdf(name, buf), mockEdit: (id, fn) => mock.edit(id, fn)
+  status, ready, authUrl, callback, disconnect,
+  newId: async () => api().newId(), uploadPdf: async (name, buf, id) => api().uploadPdf(name, buf, id), mockFile: id => mock.file(id)
 };

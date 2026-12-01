@@ -111,7 +111,7 @@ const qf = v => { if (v == null) return '—'; let s = (+v).toFixed(8); s = s.re
 
 const { newDoc, header, h2, note, table, kv, signLine, finish } = DP;
 /* Hisobot qoralama ko'rinishda chiziladi (QORALAMA belgisi + imzo muhri uchun joy); bloklar tahrir uchun saqlanadi */
-const draftOpts = { reserve: true, draft: true };
+const draftOpts = { reserve: true, blank: true };      /* pastki bo'sh joy QR muhr uchun; boshlang'ich PDF toza */
 async function seal(doc) { return { blocks: doc.blocks, meta: doc._m, buf: await DP.render(doc.blocks, doc._m, draftOpts) }; }
 
 /* ---------- mijoz hisobotlari ---------- */
@@ -275,53 +275,79 @@ function bad(m, code) { const e = new Error(m); e.http = code || 400; return e; 
 const dtStr = ms => dmy(dstr(ms)) + ' ' + new Date(ms + TZ).toISOString().slice(11, 16);
 function writeFile(rec, buf) { fs.writeFileSync(path.join(dir(), rec.file), buf); rec.size = buf.length; rec.hash = sha(buf).slice(0, 16); }
 
-/* Admin tuzatgan hujjatni saqlash: tarkib tekshiriladi va PDF avtomatik qayta yaratiladi */
-async function saveDraft(id, blocks, by) {
-  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
-  if (rec.status !== 'Qoralama') throw bad('Imzolangan hujjatni o‘zgartirib bo‘lmaydi. Yangi versiya tayyorlang.', 409);
-  if (rec.gdoc) throw bad('Bu hujjat Google Docs’da tahrirlanmoqda — o‘zgartirishlarni o‘sha yerda qiling.', 409);
-  let clean; try { clean = DP.cleanBlocks(blocks); } catch (e) { throw bad(e.message); }
-  d.blocks = clean; db.put('repdoc', d);
-  writeFile(rec, await DP.render(d.blocks, d.meta, draftOpts)); rec.edited = { by: by || '', t: Date.now() }; rec.t = Date.now(); db.put('reports', rec); return rec;
+const OO = require('./onlyoffice'), fsp = fs.promises;
+const docxPath = rec => path.join(dir(), rec.id + '.docx');
+/* Tahrir uchun Word fayl: birinchi ochilganda hisobot bloklaridan yasaladi */
+async function ensureDocx(rec) {
+  const d = db.get('repdoc', rec.id); if (!d) throw bad('Hujjat topilmadi.', 404);
+  if (!fs.existsSync(docxPath(rec))) await fsp.writeFile(docxPath(rec), await require('./docx').docxFromBlocks(d.blocks, d.meta));
+  if (!rec.oo) { rec.oo = { n: 1 }; }
+  rec.oo.key = rec.id + '-' + rec.oo.n + '-' + String(rec.t).slice(-6); return rec;
 }
-/* Imzolash: har bir betga QR kod va elektron imzo muhri qo'yiladi, hujjat qulflanadi */
-async function sign(id, user, baseUrl) {
-  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
-  if (rec.status !== 'Qoralama') throw bad('Hujjat allaqachon imzolangan.', 409);
-  const base = String(baseUrl).replace(/\/$/, ''), at = Date.now(), who = user.name || user.email;
-  if (rec.gdoc) {                                   /* Google Docs rejimi: Doc -> PDF -> QR har betga -> Drive */
-    const G = require('./google'), raw = await G.exportPdf(rec.gdoc.id), code = sha(raw), url = base + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
-    const buf = await require('./stamp').stampPdf(raw, { name: who, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url });
-    const up = await G.uploadPdf(rec.id + ' · ' + rec.title + (rec.ver > 1 ? ' · v' + rec.ver : '') + '.pdf', buf);   /* Drive'ga yuklanmasa — hujjat imzolanmaydi */
-    writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', drive: up, signed: { by: who, uid: user.id, t: at, code, url, src: 'google' }, t: at }); db.put('reports', rec); return rec;
+/* ONLYOFFICE tahrirlagich sozlamasi (admin "Tahrirlash" ni bosganda) */
+async function editSession(id, user, base) {
+  const rec = db.get('reports', id); if (!rec || rec.status !== 'Qoralama') throw bad('Faqat qoralamani tahrirlash mumkin.', 409);
+  if (!OO.on()) throw bad('ONLYOFFICE ulanmagan. Serverdagi .env fayliga ONLYOFFICE_URL yozilishi kerak (QOLLANMA.md).', 409);
+  await ensureDocx(rec); rec.oo.open = Date.now(); db.put('reports', rec);
+  const inner = OO.trim(process.env.BARLOS_INNER_URL) || base;
+  return OO.editorConfig({ key: rec.oo.key, title: rec.id, user, fileUrl: OO.link(inner, '/api/oo/file', rec.id, 'file'), callbackUrl: OO.link(inner, '/api/oo/callback', rec.id, 'cb') });
+}
+/* docx -> PDF; natija hujjatning joriy PDF si bo'ladi (ko'rish va imzolash uchun) */
+async function makePdf(rec, base, docxBuf) {
+  if (docxBuf) await fsp.writeFile(docxPath(rec), docxBuf);
+  const inner = OO.trim(process.env.BARLOS_INNER_URL) || base, pdf = await OO.toPdf(OO.link(inner, '/api/oo/file', rec.id, 'file', 600e3), rec.id);
+  if (pdf.slice(0, 5).toString() !== '%PDF-') throw bad('ONLYOFFICE PDF qaytarmadi.', 502);
+  writeFile(rec, pdf); rec.pdfAt = Date.now(); rec.t = rec.pdfAt; return rec;
+}
+/* ONLYOFFICE dan keluvchi xabar: 2 — yopildi (saqlangan fayl bor), 6 — "Saqlash" bosildi, 4 — o'zgarish yo'q */
+async function ooCallback(id, body, base) {
+  const rec = db.get('reports', id); if (!rec || rec.status !== 'Qoralama' || !rec.oo) return;
+  const st = +body.status, fresh = rec.oo.saveUntil && rec.oo.saveUntil > Date.now();
+  if ((st === 6 || (st === 2 && fresh)) && body.url) {
+    const docx = await OO.download(body.url); if (docx.slice(0, 2).toString() !== 'PK') throw bad('ONLYOFFICE Word fayli noto‘g‘ri.', 502);
+    await makePdf(rec, base, docx); rec.edited = { by: (body.users && body.users[0]) || '', t: Date.now() };
   }
-  const code = contentHash(d), url = base + '/verify/' + rec.id + '?h=' + code.slice(0, 16);
-  const buf = await DP.render(d.blocks, d.meta, { reserve: true, sign: { name: who, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url } });
-  writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', signed: { by: who, uid: user.id, t: at, code, url }, t: at }); db.put('reports', rec); return rec;
+  if (st === 2 || st === 4) { rec.oo.n++; rec.oo.open = 0; }          /* sessiya tugadi: keyingi ochishda yangi kalit */
+  db.put('reports', rec);
 }
-/* Google Docs'da tahrirlash: hujjat bir marta yaratiladi (keyin shu Doc ishlatiladi) */
-async function gdocOpen(id) {
-  const rec = db.get('reports', id), d = db.get('repdoc', id); if (!rec || !d) throw bad('Hujjat topilmadi.', 404);
-  if (rec.status !== 'Qoralama') throw bad('Imzolangan hujjatni o‘zgartirib bo‘lmaydi.', 409);
-  if (!rec.gdoc) { const doc = await require('./google').createDoc(rec.id + ' · ' + rec.title, d.blocks, d.meta); rec.gdoc = doc; db.put('reports', rec); }
-  return rec;
+/* "Saqlash": ochiq tahrirdagi o'zgarishlar olinadi va PDF yasaladi */
+async function saveNow(id, base) {
+  let rec = db.get('reports', id); if (!rec || rec.status !== 'Qoralama') throw bad('Faqat qoralamani saqlash mumkin.', 409);
+  if (!rec.oo || !fs.existsSync(docxPath(rec))) throw bad('Avval tahrirlashni oching.', 409);
+  const before = rec.pdfAt || 0; rec.oo.saveUntil = Date.now() + 90e3; db.put('reports', rec);
+  let r; try { r = await OO.forcesave(rec.oo.key); } catch (e) { r = { error: -1, msg: e.message }; }
+  if (r.error === 0) {                                                    /* callback (status 6) kelishini kutamiz */
+    for (let i = 0; i < 100; i++) { await new Promise(x => setTimeout(x, 300)); rec = db.get('reports', id); if ((rec.pdfAt || 0) > before) { rec.oo.saveUntil = 0; db.put('reports', rec); return rec; } }
+    throw bad('ONLYOFFICE saqlashga javob bermadi. Qayta urinib ko‘ring.', 504);
+  }
+  if (r.error === 4 || r.error === 1) { rec = db.get('reports', id); await makePdf(rec, base); db.put('reports', rec); return rec; }   /* o'zgarish yo'q: mavjud fayldan PDF */
+  throw bad(r.msg || ('ONLYOFFICE saqlay olmadi (xato ' + r.error + ').'), 502);
 }
-/* "Saqlash va PDF qilish": Google Docs'dagi hozirgi holatdan PDF olinadi (ko'rib chiqish uchun) */
-async function gdocPdf(id, by) {
-  const rec = db.get('reports', id); if (!rec || !rec.gdoc) throw bad('Avval Google Docs hujjatini oching.', 409);
+/* Imzolash: PDF har betiga QR (Google Drive'dagi shu PDF havolasi) va imzo muhri qo'yiladi, PDF Drive'ga saqlanadi */
+async function sign(id, user) {
+  const rec = db.get('reports', id); if (!rec) throw bad('Hujjat topilmadi.', 404);
   if (rec.status !== 'Qoralama') throw bad('Hujjat allaqachon imzolangan.', 409);
-  writeFile(rec, await require('./google').exportPdf(rec.gdoc.id)); rec.edited = { by: by || '', t: Date.now() }; rec.t = Date.now(); db.put('reports', rec); return rec;
+  if (OO.on() && !rec.pdfAt) throw bad('Avval hujjatni tahrirlab «Saqlash» ni bosing — PDF tayyor bo‘lgach imzolanadi.', 409);
+  const G = require('./google'); if (!G.ready()) throw bad('Google Drive ulanmagan. Hisobotlar sahifasida Google’ni ulang.', 409);
+  const base = fs.readFileSync(path.join(dir(), rec.file)), at = Date.now(), who = user.name || user.email, code = sha(base);
+  const fid = await G.newId(), url = 'https://drive.google.com/file/d/' + fid + '/view';
+  const buf = await require('./stamp').stampPdf(base, { name: who, dt: dtStr(at), id: rec.id, ver: rec.ver, code: code.slice(0, 16), url });
+  const up = await G.uploadPdf(rec.id + ' · ' + rec.title + (rec.ver > 1 ? ' · v' + rec.ver : '') + '.pdf', buf, fid);   /* Drive'ga yuklanmasa — imzolanmaydi */
+  writeFile(rec, buf); Object.assign(rec, { status: 'Imzolangan', drive: up, signed: { by: who, uid: user.id, t: at, code, url, src: 'drive' }, t: at });
+  try { fs.unlinkSync(docxPath(rec)); } catch (e) { /* docx bo'lmasligi mumkin */ }
+  db.put('reports', rec); return rec;
 }
 function removeDraft(id) {
   const rec = db.get('reports', id); if (!rec) throw bad('Hujjat topilmadi.', 404); if (rec.status !== 'Qoralama') throw bad('Faqat qoralamani o‘chirish mumkin.', 409);
   try { fs.unlinkSync(path.join(dir(), rec.file)); } catch (e) { /* allaqachon yo'q */ }
+  try { fs.unlinkSync(docxPath(rec)); } catch (e) { /* docx bo'lmasligi mumkin */ }
   db.del('repdoc', id); db.del('reports', id); return rec;
 }
 /* ommaviy tekshiruv: QR kod ochadigan sahifa uchun ma'lumot (mijoz ismi va summalar ko'rsatilmaydi) */
 function verifyInfo(id, h) {
   const rec = db.get('reports', id); if (!rec || rec.status !== 'Imzolangan' || !rec.signed) return { ok: false };
   let fileOk = false; try { fileOk = sha(fs.readFileSync(path.join(dir(), rec.file))).slice(0, 16) === rec.hash; } catch (e) { /* fayl yo'q */ }
-  const d = db.get('repdoc', id), same = rec.signed.src === 'google' ? true : (d ? contentHash(d) === rec.signed.code : false);
+  const d = db.get('repdoc', id), same = rec.signed.src === 'google' || rec.signed.src === 'drive' ? true : (d ? contentHash(d) === rec.signed.code : false);
   return { ok: true, id: rec.id, kind: rec.kind, ref: rec.ref, ver: rec.ver, signedBy: rec.signed.by, signedAt: rec.signed.t, code: rec.signed.code.slice(0, 16), match: !h || h === rec.signed.code.slice(0, 16), intact: fileOk && same, drive: rec.drive ? rec.drive.link : '' };
 }
 /* kind: oylik|chorak|yillik (mijoz, accId kerak) yoki napp|soliq (admin) */
@@ -360,4 +386,4 @@ function listFor(user, accIds) {
   return all.filter(r => r.scope === 'client' && isFinal(r) && accIds.indexOf(r.accId) >= 0);   /* mijoz faqat imzolangan hisobotni ko'radi */
 }
 function fileOf(rec) { return path.join(dir(), rec.file); }
-module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, isFinal, saveDraft, sign, gdocOpen, gdocPdf, removeDraft, verifyInfo, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };
+module.exports = { endMs, generate, auto, listFor, fileOf, periodOf, prevMonth, prevQuarter, conf, DEF, accountPeriod, viewAt, nf, store, isFinal, docxPath, editSession, saveNow, ooCallback, sign, removeDraft, verifyInfo, pdf: { newDoc, header, h2, note, table, kv, signLine, finish, nf, dmy } };

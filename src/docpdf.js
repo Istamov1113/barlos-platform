@@ -90,7 +90,7 @@ function render(blocks, meta, opts) {
             doc.font('R').fontSize(7.5).fillColor(MUTED).text('QORALAMA — hali imzolanmagan. Administrator imzolagach, shu joyda QR kod va elektron imzo muhri avtomatik paydo bo‘ladi.', 50, y0 + 20, { width: PW - 100, lineBreak: false });
           }
         }
-        doc.font('R').fontSize(7.5).fillColor(MUTED); doc.text('BARLOS avtomatik hisoboti · ' + (meta.stamp || '') + (opts.cfgNote ? ' · ' + opts.cfgNote : ''), 40, PH - 34, { width: PW - 160, lineBreak: false }); doc.text((i + 1) + ' / ' + n, PW - 100, PH - 34, { width: 60, align: 'right', lineBreak: false });
+        if (!opts.blank) { doc.font('R').fontSize(7.5).fillColor(MUTED); doc.text('BARLOS avtomatik hisoboti · ' + (meta.stamp || '') + (opts.cfgNote ? ' · ' + opts.cfgNote : ''), 40, PH - 34, { width: PW - 160, lineBreak: false }); doc.text((i + 1) + ' / ' + n, PW - 100, PH - 34, { width: 60, align: 'right', lineBreak: false }); }
       }
       doc.end();
     } catch (e) { reject(e); }
