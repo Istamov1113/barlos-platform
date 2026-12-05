@@ -19,7 +19,6 @@ const quarters = require('./src/quarters');
 const exchanges = require('./src/exchanges');
 const bankpay = require('./src/bankpay');
 const google = require('./src/google');
-const onlyoffice = require('./src/onlyoffice');
 const Core = require('./public/core.js');
 const Ind = require('./public/indicators.js');
 
@@ -34,11 +33,13 @@ app.use((req, res, next) => {
 });
 app.use('/api/history/import', express.json({ limit: '40mb' }));
 app.use('/api/webhook', express.urlencoded({ extended: false, limit: '50kb' }));
+app.use(require('compression')({ threshold: 1024 }));   /* JSON/JS/CSS siqiladi: sayt tezroq ochiladi */
+app.use('/api/reports', (req, res, next) => /\/doc$/.test(req.path) ? express.json({ limit: '8mb' })(req, res, next) : next());   /* hisobot tahriri katta bo'lishi mumkin */
 app.use(express.json({ limit: '300kb', verify: (req, res, buf) => { if (req.url.indexOf('/api/webhook') === 0) req.rawBody = buf.toString('utf8'); } }));
 app.use(express.text({ type: ['text/*'], limit: '50kb' }));
 app.use('/api', auth.middleware);
 app.use('/api', (req, res, next) => {
-  if (req.method === 'POST' && !req.path.startsWith('/webhook') && !(req.headers['content-type'] || '').includes('application/json')) return res.status(415).json({ error: 'JSON kerak.' });
+  if (req.method === 'POST' && !req.path.startsWith('/webhook') && !/^\/chat\/[^/]+\/upload$/.test(req.path) && !(req.headers['content-type'] || '').includes('application/json')) return res.status(415).json({ error: 'JSON kerak.' });
   next();
 });
 const wrap = fn => (req, res) => { Promise.resolve().then(() => fn(req, res)).catch(e => { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Server xatosi: ' + (e && e.message) }); }); };
@@ -55,10 +56,14 @@ app.use('/api', (req, res, next) => {
 /* ---------------- Sozlamalar ---------------- */
 function settings() {
   let s = db.get('settings', 'main');
-  if (!s) { s = { id: 'main', fx: { USD: 0 }, fxAuto: true, fxT: 0, autoRel: false, nBase: 3, nHold: 5, nSell: 7, priceMin: 5, priceT: 0, pay: [] }; db.put('settings', s); }
+  if (!s) { s = { id: 'main', fx: { USD: 0 }, fxAuto: true, fxT: 0, autoRel: false, nBase: 3, nHold: 5, nSell: 7, priceMin: 5, priceT: 0, pay: [], ext: 'kesh' }; db.put('settings', s); }
+  if (!s.ext) { s.ext = 'kesh'; db.put('settings', s); } /* 2.22.0: sukut bo'yicha kesh rejimi */
   if (!s.v250) { s.v250 = true; s.priceMin = 5; db.put('settings', s); } /* 2.5.0: narx so'rovi har 5 daqiqada (Binance) */
   return s;
 }
+const liveMode = () => settings().ext === 'jonli';
+const priceEvery = () => (liveMode() ? Math.max(1, settings().priceMin) : Math.max(60, settings().priceMin)) * 60e3;
+function applyExt() { candles.setTtl(liveMode() ? 20000 : 600e3); }
 function loadS() {
   const st = settings(), users = {};
   db.db.prepare('SELECT id,name,email FROM users').all().forEach(u => { users[u.id] = u; });
@@ -105,7 +110,7 @@ function AU(req, action, detail, who) {
   const u = req && req.user, ua = auth.parseUA(req && req.headers && req.headers['user-agent']);
   db.put('audit', { id: 'L' + (100000 + db.seq('log')), t: now(), ip: (req && req.ip) || '', dev: ua.dev, os: ua.os, br: ua.br, uid: u ? u.id : '', actor: who || (u ? (u.name || u.email) : '—'), email: u ? u.email : '', role: u ? u.role : '', action, detail: String(detail || '').slice(0, 600) });
 }
-const ACTIONS = [[/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/edit$/, 'Hisobotni tahrirlashni ochdi'], [/^\/reports\/[^/]+\/save$/, 'Hisobotni saqladi (PDF)'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
+const ACTIONS = [[/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/doc$/, 'Hisobotni tahrirladi (PDF)'], [/^\/google\/cred$/, 'Google kalitlarini saqladi'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
   [/^\/sessions\/end$/, 'Seansni tugatdi'], [/^\/users\/[^/]+$/, 'Foydalanuvchini o‘zgartirdi'], [/^\/assets$/, 'Aktivni saqladi'], [/^\/accounts$/, 'Hisob ochdi'], [/^\/accounts\/[^/]+$/, 'Hisob sozlamasini o‘zgartirdi'],
   [/^\/tx$/, 'Tranzaksiya kiritdi'], [/^\/tx\/[^/]+\/void$/, 'Tranzaksiyani bekor qildi'], [/^\/tx\/[^/]+\/edit$/, 'Tranzaksiyani tahrirladi'], [/^\/transfers$/, 'Ichki o‘tkazma bajardi'],
   [/^\/wd$/, 'Yechish so‘rovi yubordi'], [/^\/wd\/[^/]+$/, 'Yechish so‘rovini ko‘rib chiqdi'], [/^\/dep$/, 'Depozit so‘rovi yaratdi'], [/^\/dep\/[^/]+\/check$/, 'Karta to‘lovi holatini tekshirdi'], [/^\/dep\/[^/]+\/received$/, 'Karta to‘lovi bank hisobiga tushganini tasdiqladi'], [/^\/dep\/[^/]+\/(paid|cancel)$/, 'Depozit so‘rovini yangiladi'], [/^\/dep\/[^/]+$/, 'Depozit so‘rovini ko‘rib chiqdi'],
@@ -166,36 +171,32 @@ app.post('/api/reports/generate', A, wrap(async (req, res) => {
   else { const ids = b.acc ? [String(b.acc)] : S.accounts.filter(a => !a.archived && S.tx.some(t => t.acc === a.id)).map(a => a.id); for (const id of ids) made.push(await reports.generate(S, st, kind, ref, id, { force: true })); }
   res.json({ ok: true, made: made.filter(Boolean).map(repPub) });
 }));
-/* ONLYOFFICE: qoralamani Word kabi tahrirlash. "edit" — tahrirlagich sozlamasi; "save" — saqlash va PDF yasash */
-const ooBase = req => bankpay.publicUrl(req);
-app.post('/api/reports/:id/edit', A, wrap(async (req, res) => { const e = await reports.editSession(req.params.id, req.user, ooBase(req)); req.ad = 'Hisobot tahrirlash ochildi: ' + req.params.id; res.json(e); }));
-app.post('/api/reports/:id/save', A, wrap(async (req, res) => { const rec = await reports.saveNow(req.params.id, ooBase(req)); req.ad = 'Hisobot saqlandi va PDF qilindi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
-app.get('/api/oo/status', A, wrap(async (req, res) => res.json(Object.assign(onlyoffice.status(), { ok: await onlyoffice.ping() }))));
-app.get('/api/oo/file/:id', wrap((req, res) => {          /* ONLYOFFICE serveri uchun (vaqtinchalik imzolangan havola) */
-  if (!onlyoffice.linkOk(req.params.id, 'file', req.query)) throw bad('Havola yaroqsiz.', 403);
-  const rec = db.get('reports', req.params.id), f = rec && reports.docxPath(rec); if (!rec || !require('fs').existsSync(f)) throw bad('Fayl topilmadi.', 404);
-  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); require('fs').createReadStream(f).pipe(res);
+/* Qoralamani saytda tahrirlash: tarkib bloklar ko'rinishida olinadi va saqlanadi (PDF avtomatik qayta yaratiladi) */
+app.get('/api/reports/:id/doc', A, wrap((req, res) => {
+  const rec = db.get('reports', req.params.id), d = db.get('repdoc', req.params.id); if (!rec || !d) throw bad('Bu hujjatni saytda tahrirlab bo‘lmaydi (eski hujjat). «Qayta tayyorlash» ni bosing.', 404);
+  res.json({ rec: repPub(rec), meta: d.meta, blocks: d.blocks });
 }));
-app.post('/api/oo/callback/:id', wrap(async (req, res) => {
-  if (!onlyoffice.linkOk(req.params.id, 'cb', req.query) || !onlyoffice.verifyIncoming(req)) return res.status(403).json({ error: 1 });
-  try { await reports.ooCallback(req.params.id, req.body || {}, ooBase(req)); res.json({ error: 0 }); } catch (e) { console.error('ONLYOFFICE callback:', e.message); res.json({ error: 1 }); }
+app.put('/api/reports/:id/doc', A, wrap(async (req, res) => {
+  const rec = await reports.saveDraft(req.params.id, (req.body || {}).blocks, req.user.name || req.user.email); req.ad = 'Hisobot tahrirlandi (PDF yangilandi): ' + rec.id + ' · ' + rec.title; res.json({ ok: true, rec: repPub(rec) });
 }));
 app.post('/api/reports/:id/sign', A, wrap(async (req, res) => {
   const b = req.body || {}; if (!auth.checkPw(String(b.password || ''), req.user.hash)) throw bad('Imzolash uchun parol noto‘g‘ri.', 403);
-  const rec = await reports.sign(req.params.id, req.user); req.ad = 'Hisobot imzolandi: ' + rec.id + ' · ' + rec.title;
+  const rec = await reports.sign(req.params.id, req.user, bankpay.publicUrl(req), { noDrive: !!b.noDrive }); req.ad = 'Hisobot imzolandi: ' + rec.id + ' · ' + rec.title;
   if (rec.scope === 'client' && rec.uid) db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: rec.uid, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: 'Yangi hisobot tayyor va imzolangan: ' + rec.title + '. Hisobotlar sahifasidan PDF ni oching.', signal: '' });
   res.json({ ok: true, rec: repPub(rec) });
 }));
 app.delete('/api/reports/:id', A, wrap((req, res) => { const r = reports.removeDraft(req.params.id); req.ad = 'Qoralama o‘chirildi: ' + r.id + ' · ' + r.title; res.json({ ok: true }); }));
 /* Google Drive: admin o'z Google hisobini ulaydi; imzolangan PDF Drive'ga saqlanadi */
-app.get('/api/google/status', A, wrap((req, res) => res.json(Object.assign(google.status(), { redirect: bankpay.publicUrl(req) + '/api/google/callback' }))));
-app.get('/api/google/connect', A, wrap((req, res) => res.redirect(google.authUrl(bankpay.publicUrl(req) + '/api/google/callback', req.user.id))));
+app.get('/api/google/status', A, wrap((req, res) => res.json(Object.assign(google.status(), { redirect: bankpay.publicUrl(req) + '/api/google/callback', origin: bankpay.publicUrl(req) }))));
+app.get('/api/google/connect', A, wrap((req, res) => { try { res.redirect(google.authUrl(bankpay.publicUrl(req) + '/api/google/callback', req.user.id)); } catch (e) { res.redirect('/#/hujjat?google=xato&m=' + encodeURIComponent(e.message)); } }));
 app.get('/api/google/callback', ANY, wrap(async (req, res) => {
   if (req.user.role !== 'admin') throw bad('Ruxsat yo‘q.', 403);
-  if (req.query.error) return res.redirect('/#/hujjat?google=bekor');
-  await google.callback(req.query.code, req.query.state, bankpay.publicUrl(req) + '/api/google/callback', req.user.id); res.redirect('/#/hujjat?google=ok');
+  if (req.query.error) return res.redirect('/#/hujjat?google=bekor&m=' + encodeURIComponent(String(req.query.error).slice(0, 120)));
+  try { await google.callback(req.query.code, req.query.state, bankpay.publicUrl(req) + '/api/google/callback', req.user.id); } catch (e) { return res.redirect('/#/hujjat?google=xato&m=' + encodeURIComponent(e.message)); }
+  res.redirect('/#/hujjat?google=ok');
 }));
-app.post('/api/google/disconnect', A, wrap((req, res) => { google.disconnect(); res.json({ ok: true }); }));
+app.post('/api/google/cred', A, wrap((req, res) => { const b = req.body || {}; google.saveCred(b.cid, b.secret); res.json({ ok: true, status: google.status() }); }));
+app.post('/api/google/disconnect', A, wrap((req, res) => { google.disconnect(); if ((req.body || {}).forget) google.forgetCred(); res.json({ ok: true }); }));
 /* QR kod ochadigan ommaviy tekshiruv sahifasi (kirish talab qilinmaydi; mijoz ismi va summalar ko'rsatilmaydi) */
 const KIND_UZ = { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot', napp: 'NAPPga hisobot', soliq: 'Soliq organiga hisob' };
 app.get('/api/repverify/:id', wrap((req, res) => res.json(reports.verifyInfo(req.params.id, String(req.query.h || '')))));
@@ -279,6 +280,17 @@ function sweepOrders() {
 }
 function sessionsOf(uid) { return db.db.prepare('SELECT id,ua,ip,created,last FROM sessions WHERE uid=? ORDER BY last DESC').all(uid).map(s => Object.assign({ id: s.id, ip: s.ip, created: s.created, last: s.last }, auth.parseUA(s.ua))); }
 app.get('/api/version', ANY, (req, res) => res.json({ rev: db.rev() }));
+/* Portfel dinamikasi grafigi uchun: har bir aktivning kunlik narxlari (serverdagi saqlangan tarix; tashqi so'rov YO'Q) */
+app.get('/api/pricehist', ANY, wrap((req, res) => {
+  const dn = ms => Math.floor((ms + 5 * 3600e3) / 864e5), out = {};
+  db.all('assets').forEach(a => {
+    if (a.group === 'naqd') return; const m = new Map(), hc = hist.get(a.id);
+    hc.forEach(c => { if (c.c > 0) m.set(Math.round(c.t / 86400), c.c); });
+    ((db.get('ph', a.id) || {}).pts || []).forEach(p => { const d = dn(p[0]); if (p[1] > 0) m.set(d, p[1]); });   /* oxirgi kuzatilgan narx har kuni uchun (rasmiy tarixdan keyingi/yetishmagan kunlar) */
+    const arr = [...m.entries()].sort((x, y) => x[0] - y[0]); if (arr.length) out[a.id] = arr.slice(-1600);
+  });
+  res.setHeader('Cache-Control', 'private, max-age=120'); res.json({ now: Date.now(), p: out });
+}));
 app.get('/api/state', ANY, wrap((req, res) => {
   const u = req.user, st = settings(), isStaff = u.role === 'admin' || u.role === 'operator';
   if (u.role === 'client') ensureAccount(u.id);
@@ -298,7 +310,7 @@ app.get('/api/state', ANY, wrap((req, res) => {
   out.alerts = db.all('alerts').filter(a => a.uid === u.id); out.alog = db.all('alog').filter(a => a.uid === u.id).sort((x, y) => y.t - x.t).slice(0, 20);
   if (isStaff) {
     out.signals = db.all('signals'); out.orders = db.all('orders'); out.exch = exchanges.info();
-    out.settings.autoRel = st.autoRel; out.settings.priceMin = st.priceMin; out.settings.priceT = st.priceT; out.settings.fxAuto = st.fxAuto;
+    out.settings.autoRel = st.autoRel; out.settings.priceMin = st.priceMin; out.settings.priceT = st.priceT; out.settings.fxAuto = st.fxAuto; out.settings.ext = st.ext || 'kesh';
   }
   if (u.role === 'admin') {
     out.audit = db.all('audit').sort((a, b) => b.t - a.t).slice(0, 5000);
@@ -811,6 +823,7 @@ app.post('/api/settings', A, wrap((req, res) => {
   const s = settings(), b = req.body || {};
   if (b.fx && b.fx.USD !== undefined) { const v = +b.fx.USD; if (!(v > 0)) throw bad('Dollar kursi musbat bo‘lsin.'); s.fx = { USD: v }; s.fxT = now(); }
   ['autoRel', 'fxAuto'].forEach(k => { if (b[k] !== undefined) s[k] = !!b[k]; });
+  if (b.ext !== undefined) { if (['kesh', 'jonli'].indexOf(b.ext) < 0) throw bad('Ma‘lumot rejimi noto‘g‘ri.'); s.ext = b.ext; applyExt(); scheduleRefresh(); }
   ['nBase', 'nHold', 'nSell'].forEach(k => { if (b[k] !== undefined) { const v = Math.round(+b[k]); if (!(v >= 1 && v <= 50)) throw bad('N 1–50 oralig‘ida bo‘lsin.'); s[k] = v; } });
   if (b.benchRate !== undefined) { const v = +b.benchRate; if (!(v >= 0 && v <= 200)) throw bad('Taqqoslash stavkasi 0–200% oralig‘ida bo‘lsin.'); s.benchRate = v; }
   if (b.benchPay !== undefined) { if (['none', 'monthly', 'quarterly', 'yearly'].indexOf(b.benchPay) < 0) throw bad('Taqqoslash davriyligi noto‘g‘ri.'); s.benchPay = b.benchPay; }
@@ -879,7 +892,7 @@ app.get('/api/lookup', A, wrap(async (req, res) => {
 let lastSrc = null;
 app.get('/api/sources/test', A, wrap(async (req, res) => { if (req.query.cached) return res.json({ results: lastSrc && lastSrc.results, t: lastSrc && lastSrc.t }); lastSrc = { t: now(), results: await sources.selfTest() }; res.json(lastSrc); }));
 let timer = null;
-function scheduleRefresh() { clearInterval(timer); timer = setInterval(() => refreshPrices().catch(e => console.error('narx yangilash:', e.message)), Math.max(1, settings().priceMin) * 60e3); }
+function scheduleRefresh() { clearInterval(timer); timer = setInterval(() => refreshPrices().catch(e => console.error('narx yangilash:', e.message)), priceEvery()); }
 
 /* ---------------- Alertlar: server o'zi tekshiradi (brauzer yopiq bo'lsa ham). Signal -> Avto savdo ---------------- */
 const REF_OK = { price: 1, value: 1, ema: 1, sma: 1, bb: 1, rsi: 1, macd: 1, stochrsi: 1, algobb: 1 }, OPS = ['crossover', 'crossunder', 'gt', 'lt', 'ge', 'le', 'true'], SRCS = ['close', 'open', 'high', 'low', 'hl2', 'hlc3', 'ohlc4'];
@@ -1028,7 +1041,7 @@ function histUrl(a) {
    Xatoda: 429 bo'lsa 1 soat, boshqa xatoda kripto 10 daqiqa, havola tarixi keyingi 2 soatlik navbat. */
 const SIX_H = 6 * 3600e3;
 const tkDay = ms => Math.floor((ms / 1000 + 5 * 3600) / 86400);
-const HIST_MS = () => Math.max(0.25, +process.env.HIST_HOURS || 2) * 3600e3, CRYPTO_MS = () => Math.max(1, +process.env.CRYPTO_SYNC_MIN || 5) * 60e3;
+const HIST_MS = () => Math.max(liveMode() ? 0.25 : 6, +process.env.HIST_HOURS || 2) * 3600e3, CRYPTO_MS = () => Math.max(liveMode() ? 1 : 60, +process.env.CRYPTO_SYNC_MIN || 5) * 60e3;
 function histDue(a, force) {
   if (force) return true; if (a.hsyncNext && a.hsyncNext > now()) return false;
   const n = hist.get(a.id).filter(x => !x.p).length; if (!a.hsyncT) return n < 10; /* hech urinilmagan: faqat tarix bo'sh bo'lsa */
@@ -1242,7 +1255,7 @@ function bondLoop() {
 chat.mount(app, { ANY, wrap, bad, AU });
 profile.mount(app, { ANY, wrap, bad, AU });
 accounting.mount(app, { A, wrap, bad, AU, loadS, settings, writeTx });
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '5m' }));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'], maxAge: '5m', setHeaders: (res, fp) => { if (/[\\/]fonts[\\/]/.test(fp)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable'); } }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi.' }));
 
 
@@ -1265,12 +1278,13 @@ function bootAdmin() {
 }
 const PORT = +(process.env.PORT || 3000);
 if (require.main === module) {
-  settings(); bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
+  settings(); bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } applyExt(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
   /* uzse.uz kunlik yangilash: har 30 daqiqada (havola sozlangan bo'lsa); seans 16:00 dan keyin ham ishlaydi */
   setInterval(() => syncAllHist().catch(e => console.error('tarix yangilash:', e.message)), 5 * 60e3); setTimeout(() => { db.all('assets').forEach(x => seedPrice(x.id)); syncAllHist().catch(() => { }); }, 15000);
   app.listen(PORT, () => {
     console.log('BARLOS ishga tushdi: http://localhost:' + PORT);
-    refreshPrices().catch(() => { });
+    /* kesh rejimida narx faqat eskirgan bo'lsa yangilanadi; aks holda saqlangan ma'lumot ishlatiladi */
+    if (liveMode() || !settings().priceT || now() - settings().priceT > priceEvery()) refreshPrices().catch(() => { });
   });
 }
 module.exports = { fixBadDates, app, settings, loadS, reportLoop, stochRun, stochMap, refreshPrices, checkAlerts, fillTpl, syncProv, syncAllHist, provDue, histDue, bondLoop, bondInfo };

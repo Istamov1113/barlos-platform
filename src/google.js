@@ -10,9 +10,17 @@ const env = n => (process.env[n] || '').trim();
 const bad = (m, code) => { const e = new Error(m); e.http = code || 400; return e; };
 const mockOn = () => process.env.GOOGLE_MOCK === '1';
 const cfg = () => db.get('gcfg', 'main');
-const configured = () => !!(env('GOOGLE_CLIENT_ID') && env('GOOGLE_CLIENT_SECRET'));
+/* Client ID / Secret: .env dan yoki saytdagi «Google'ni sozlash» oynasidan (bazada saqlanadi) */
+const cred = () => { const c = db.get('gcfg', 'cred') || {}; return { id: env('GOOGLE_CLIENT_ID') || c.cid || '', secret: env('GOOGLE_CLIENT_SECRET') || c.secret || '', src: env('GOOGLE_CLIENT_ID') ? 'env' : (c.cid ? 'site' : '') }; };
+const configured = () => { const c = cred(); return !!(c.id && c.secret); };
+function saveCred(cid, secret) {
+  cid = String(cid || '').trim(); secret = String(secret || '').trim();
+  if (!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(cid)) throw bad('Client ID noto‘g‘ri. U «…apps.googleusercontent.com» bilan tugaydi.', 400);
+  if (secret.length < 10 || /\s/.test(secret)) throw bad('Client secret noto‘g‘ri (odatda GOCSPX- bilan boshlanadi).', 400);
+  db.put('gcfg', { id: 'cred', cid, secret, t: Date.now() }); tokC = { t: '', exp: 0 };
+}
 const ready = () => mockOn() || !!(cfg() && cfg().refresh);
-const status = () => ({ on: ready(), configured: mockOn() || configured(), mock: mockOn(), email: mockOn() ? 'sinov@example.test' : ((cfg() || {}).email || '')});
+const status = () => ({ on: ready(), configured: mockOn() || configured(), mock: mockOn(), src: cred().src, cid: cred().id, email: mockOn() ? 'sinov@example.test' : ((cfg() || {}).email || '') });
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ---------- soxta Google (faqat sinov uchun) ---------- */
@@ -36,7 +44,7 @@ async function gfetch(url, o) {
 async function token() {
   if (tokC.t && Date.now() < tokC.exp - 60e3) return tokC.t;
   const c = cfg(); if (!c || !c.refresh) throw bad('Google ulanmagan. Hisobotlar sahifasida «Google’ni ulash» ni bosing.', 409);
-  const r = await gfetch(U.token(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env('GOOGLE_CLIENT_ID'), client_secret: env('GOOGLE_CLIENT_SECRET'), refresh_token: c.refresh, grant_type: 'refresh_token' }) });
+  const r = await gfetch(U.token(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: cred().id, client_secret: cred().secret, refresh_token: c.refresh, grant_type: 'refresh_token' }) });
   const j = await r.json(); tokC = { t: j.access_token, exp: Date.now() + (j.expires_in || 3000) * 1000 }; return tokC.t;
 }
 const auth = async () => ({ Authorization: 'Bearer ' + await token() });
@@ -63,14 +71,14 @@ const api = () => { if (!ready()) throw bad('Google ulanmagan. Hisobotlar sahifa
 
 /* ---------- OAuth: "Google'ni ulash" ---------- */
 function authUrl(redirect, uid) {
-  if (!configured()) throw bad('Avval .env fayliga GOOGLE_CLIENT_ID va GOOGLE_CLIENT_SECRET yozing (qo‘llanmaga qarang).', 409);
+  if (!configured()) throw bad('Avval Google Client ID va Client secret ni kiriting (Hisobotlar sahifasidagi «Google» kartasida).', 409);
   const state = crypto.randomBytes(16).toString('hex'); db.put('gstate', { id: state, uid, exp: Date.now() + 10 * 60e3 });
-  return AUTH + '?' + new URLSearchParams({ client_id: env('GOOGLE_CLIENT_ID'), redirect_uri: redirect, response_type: 'code', access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email', state }).toString();
+  return AUTH + '?' + new URLSearchParams({ client_id: cred().id, redirect_uri: redirect, response_type: 'code', access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email', state }).toString();
 }
 async function callback(code, state, redirect, uid) {
   const st = db.get('gstate', String(state || '')); if (st) db.del('gstate', st.id);
   if (!st || st.exp < Date.now() || st.uid !== uid) throw bad('Ulanish so‘rovi eskirgan yoki noto‘g‘ri. Qaytadan urinib ko‘ring.', 400);
-  const r = await gfetch(U.token(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(code || ''), client_id: env('GOOGLE_CLIENT_ID'), client_secret: env('GOOGLE_CLIENT_SECRET'), redirect_uri: redirect, grant_type: 'authorization_code' }) });
+  const r = await gfetch(U.token(), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(code || ''), client_id: cred().id, client_secret: cred().secret, redirect_uri: redirect, grant_type: 'authorization_code' }) });
   const j = await r.json(); const old = cfg() || {}; if (!j.refresh_token && !old.refresh) throw bad('Google yangilash kalitini bermadi. Google hisobingiz sozlamalarida BARLOS ruxsatini o‘chirib, qayta ulang.', 400);
   let email = ''; try { email = (await (await gfetch(U.user(), { headers: { Authorization: 'Bearer ' + j.access_token } })).json()).email || ''; } catch (e) { /* email ixtiyoriy */ }
   tokC = { t: j.access_token, exp: Date.now() + (j.expires_in || 3000) * 1000 };
@@ -79,6 +87,6 @@ async function callback(code, state, redirect, uid) {
 function disconnect() { db.del('gcfg', 'main'); tokC = { t: '', exp: 0 }; }
 
 module.exports = {
-  status, ready, authUrl, callback, disconnect,
+  status, ready, authUrl, callback, disconnect, saveCred, forgetCred() { db.del('gcfg', 'cred'); },
   newId: async () => api().newId(), uploadPdf: async (name, buf, id) => api().uploadPdf(name, buf, id), mockFile: id => mock.file(id)
 };

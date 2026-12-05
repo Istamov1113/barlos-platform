@@ -21,6 +21,8 @@ const srv = app.listen(0, async () => {
     r = await cl('GET', '/api/state'); ok(r.j.me.role === 'client' && r.j.accounts.length === 1, 'mijoz hisobi avtomatik'); const acc1 = r.j.accounts[0].id;
     r = await cl('POST', '/api/assets', { sym: 'X', group: 'kripto', curr: 'USD' }); ok(r.s === 403, 'mijoz aktiv qo‘sha olmaydi');
     r = await adm('POST', '/api/settings', { fx: { USD: 12000 }, fxAuto: false }); ok(r.s === 200, 'kurs');
+    r = await adm('POST', '/api/settings', { ext: 'xxx' }); ok(r.s === 400, 'noto‘g‘ri ma‘lumot rejimi rad etiladi'); r = await adm('POST', '/api/settings', { ext: 'jonli' }); ok(r.s === 200, 'jonli rejim'); r = await adm('GET', '/api/state'); ok(r.j.settings.ext === 'jonli', 'rejim holatda ko‘rinadi'); r = await adm('POST', '/api/settings', { ext: 'kesh' }); ok(r.s === 200, 'kesh rejimi');
+    r = await adm('GET', '/api/pricehist'); ok(r.s === 200 && r.j.p && typeof r.j.now === 'number', 'narx tarixi (serverdan, tashqi so‘rovsiz)'); r = await cl('GET', '/api/pricehist'); ok(r.s === 200, 'mijoz narx tarixini ko‘ra oladi');
     r = await adm('POST', '/api/assets', { sym: 'UZS', name: 'So‘m', group: 'naqd', curr: 'UZS', price: 1 }); ok(r.s === 200, 'UZS aktiv');
     r = await adm('POST', '/api/assets', { sym: 'BTC', name: 'Bitcoin', group: 'kripto', curr: 'USD', price: 80000, target: 10, src: { type: 'bitget', ref: 'BTCUSDT' } }); ok(r.s === 200, 'BTC aktiv');
     r = await adm('POST', '/api/assets', { sym: 'UZNF', name: 'UZNF', group: 'milliy', curr: 'UZS', price: 6600, target: 5 }); ok(r.s === 200, 'UZNF aktiv');
@@ -235,9 +237,13 @@ const srv = app.listen(0, async () => {
         await CAN.daily({ id: 'z', sym: 'ZZZ', src: { type: 'bitget', ref: 'ZZZUSDT' } }, false); ok(!calls.some(c => /binance/.test(c)), 'topilmagan juftlik 6 soat qayta so‘ralmaydi');
       } finally { global.fetch = of; SRC.resetNet(); }
       const sv = require('../server.js'), nowT = Date.now(), cry = { id: 'c', sym: 'BTC', src: { type: 'bitget', ref: 'BTCUSDT' }, bfFull: true };
+      const xdb = require('../src/db'), xs = sv.settings(); ok(xs.ext === 'kesh', 'sukut bo‘yicha kesh rejimi');
+      ok(sv.provDue(Object.assign({}, cry, { bfT: nowT - 6 * 60e3 })) === false && sv.provDue(Object.assign({}, cry, { bfT: nowT - 61 * 60e3 })) === true, 'kesh rejimi: kripto tarixi soatda bir marta');
+      xs.ext = 'jonli'; xdb.put('settings', xs);
       ok(sv.provDue(Object.assign({}, cry, { bfT: nowT - 6 * 60e3 })) === true && sv.provDue(Object.assign({}, cry, { bfT: nowT - 60e3 })) === false, 'Binance sinxronizatsiyasi har 5 daqiqada');
       ok(sv.provDue(Object.assign({}, cry, { bfT: nowT - 6 * 60e3, bfNext: nowT + 600e3 })) === false, 'xatodan keyingi kutish saqlanadi');
       const hu = { id: 'h', sym: 'H', hurl: 'https://x/{isin}', hsyncT: nowT - 3 * 3600e3 }; ok(sv.histDue(hu) === true && sv.histDue(Object.assign({}, hu, { hsyncT: nowT - 3600e3 })) === false, 'Excel/havola tarixi har 2 soatda');
+      const hk = Object.assign({}, hu, { hsyncT: nowT - 3 * 3600e3 }); xs.ext = 'kesh'; xdb.put('settings', xs); ok(sv.histDue(hk) === false && sv.histDue(Object.assign({}, hk, { hsyncT: nowT - 7 * 3600e3 })) === true, 'kesh rejimi: havola tarixi 6 soatda bir marta');
     }
     { /* Omonat foizi: tushgan kundan keyingi kundan, qaytarilgan kun hisoblanmaydi, kunlik S*R/365, qisman yechish */
       const Cr = require('../public/core.js'), near = (a, b) => Math.abs(a - b) < 0.01;
@@ -384,54 +390,30 @@ const srv = app.listen(0, async () => {
         const dr = drafts.filter(x => x.scope === 'client' && x.accId === acc2 && x.kind === 'chorak')[0] || drafts.filter(x => x.scope === 'client' && x.accId === acc2)[0];
         ok(!!dr, 'mijoz2 uchun qoralama bor');
         pdf = await raw(cl2, dr.id); ok(pdf.s === 403, 'mijoz qoralama PDF sini ocha olmaydi');
-        const OOm = require('../src/onlyoffice'), GG = require('../src/google.js'), { execFileSync } = require('child_process'), fsx = require('fs');
+        const GG = require('../src/google.js'), { execFileSync } = require('child_process'), fsx = require('fs');
         const pdfText = (buf, nm) => { const f = path.join(os.tmpdir(), 'brl-' + nm + '.pdf'); fsx.writeFileSync(f, buf); try { return execFileSync('pdftotext', ['-layout', f, '-'], { encoding: 'utf8' }); } catch (e) { return ''; } };
-        r = await cl2('POST', '/api/reports/' + dr.id + '/edit', {}); ok(r.s === 403, 'mijoz tahrirlay olmaydi');
-        r = await cl('POST', '/api/reports/' + dr.id + '/edit', {}); ok(r.s === 403, 'operator tahrirlay olmaydi');
-        r = await cl2('POST', '/api/reports/' + dr.id + '/save', {}); ok(r.s === 403, 'mijoz saqlay olmaydi');
-        r = await adm('GET', '/api/oo/status'); ok(r.s === 200 && r.j.on === false, 'ONLYOFFICE ulanmagan holat ko‘rsatiladi');
-        r = await adm('POST', '/api/reports/' + dr.id + '/edit', {}); ok(r.s === 409 && /ONLYOFFICE/.test(r.j.error || ''), 'ONLYOFFICE ulanmasa tahrirlash tushunarli xato beradi');
-        /* ONLYOFFICE ulanmaganda ham tayyor PDF Drive'ga imzolanib saqlanishi mumkin (alohida qoralamada) */
-        const free = drafts.filter(x => x.id !== dr.id && x.scope === 'client' && x.accId === acc2)[1] || drafts.filter(x => x.id !== dr.id && x.scope === 'client')[1];
-        if (free) { r = await adm('POST', '/api/reports/' + free.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 200 && /drive\.google\.com\/file\//.test(r.j.rec.drive), 'ONLYOFFICE’siz ham imzolash va Drive’ga saqlash ishlaydi'); }
-        /* ---- ONLYOFFICE (soxta server) ---- */
-        const fo = await require('./fakeoo')(() => process.env.ONLYOFFICE_JWT_SECRET, OOm.jwtVerify).listen();
-        Object.assign(process.env, { ONLYOFFICE_URL: fo.base, ONLYOFFICE_JWT_SECRET: 'sinov-sir-123', BARLOS_INNER_URL: base }); fo.sign = OOm.jwtSign;
-        r = await adm('GET', '/api/oo/status'); ok(r.j.on && r.j.ok && r.j.jwt, 'ONLYOFFICE ulandi va javob beryapti');
-        r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 409 && /Saqlash/.test(r.j.error || ''), 'PDF tayyor bo‘lmaguncha imzolanmaydi');
-        r = await adm('POST', '/api/reports/' + dr.id + '/save', {}); ok(r.s === 409, 'tahrirlash ochilmasdan saqlab bo‘lmaydi');
-        r = await adm('POST', '/api/reports/' + dr.id + '/edit', {}); ok(r.s === 200 && /\/web-apps\/apps\/api\/documents\/api\.js$/.test(r.j.api) && r.j.config.documentType === 'word' && r.j.config.document.fileType === 'docx', 'tahrirlagich sozlamasi (Word) olindi');
-        const cfg = r.j.config; ok(!!OOm.jwtVerify(cfg.token), 'tahrirlagich sozlamasi JWT bilan imzolangan'); ok(cfg.editorConfig.customization.compactHeader && cfg.editorConfig.customization.forcesave && !cfg.editorConfig.customization.chat, 'Word kabi ixcham ko‘rinish sozlandi');
-        fo.sessions[cfg.document.key] = { callbackUrl: cfg.editorConfig.callbackUrl };
-        const fr = await fetch(cfg.document.url), docx0 = Buffer.from(await fr.arrayBuffer()); ok(fr.status === 200 && docx0.slice(0, 2).toString() === 'PK', 'ONLYOFFICE Word faylni imzolangan havola orqali oladi');
-        ok(/Hisobot|HISOBOT|BARLOS/i.test(require('fflate').strFromU8(require('fflate').unzipSync(new Uint8Array(docx0))['word/document.xml'])), 'Word faylda hisobot matni bor');
-        r = await fetch(cfg.document.url.replace(/t=[0-9a-f]+/, 't=' + '0'.repeat(40))); ok(r.status === 403, 'noto‘g‘ri havola bilan fayl berilmaydi');
-        r = await fetch(base + '/api/oo/file/' + dr.id); ok(r.status === 403, 'havolasiz fayl berilmaydi');
-        r = await fetch(cfg.editorConfig.callbackUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 6, key: cfg.document.key, url: fo.base + '/files/x' }) }); ok(r.status === 403, 'JWT siz callback rad etiladi');
-        r = await fetch(cfg.editorConfig.callbackUrl.replace(/t=[0-9a-f]+/, 't=' + '0'.repeat(40)), { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + OOm.jwtSign({ payload: { status: 4 } }) }, body: JSON.stringify({ status: 4 }) }); ok(r.status === 403, 'noto‘g‘ri havolali callback rad etiladi');
-        /* 1-saqlash: o'zgarishsiz — mavjud fayldan PDF */
-        r = await adm('POST', '/api/reports/' + dr.id + '/save', {}); ok(r.s === 200 && r.j.rec.status === 'Qoralama' && r.j.rec.pdfAt, 'o‘zgarishsiz «Saqlash» ham PDF tayyorlaydi');
+        /* ---- saytda tahrirlash ---- */
+        r = await cl2('GET', '/api/reports/' + dr.id + '/doc'); ok(r.s === 403, 'mijoz tahrirlash ma‘lumotini ololmaydi');
+        r = await cl2('PUT', '/api/reports/' + dr.id + '/doc', { blocks: [] }); ok(r.s === 403, 'mijoz saqlay olmaydi');
+        r = await cl('PUT', '/api/reports/' + dr.id + '/doc', { blocks: [] }); ok(r.s === 403, 'operator tahrirlay olmaydi');
+        r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 409 && /Saqlash/.test(r.j.error || ''), 'PDF tayyor bo‘lmaguncha (✓ Saqlash) imzolanmaydi');
+        r = await adm('GET', '/api/reports/' + dr.id + '/doc'); ok(r.s === 200 && Array.isArray(r.j.blocks) && r.j.blocks.length > 3, 'tahrirlash uchun hisobot bloklari olindi');
+        const blocks = r.j.blocks; blocks.splice(1, 0, { t: 'note', text: 'TUZATILDI-SAYT' });
+        r = await adm('PUT', '/api/reports/' + dr.id + '/doc', { blocks }); ok(r.s === 200 && r.j.rec.status === 'Qoralama' && r.j.rec.pdfAt, '✓ Saqlash: PDF avtomatik yangilandi');
         pdf = await raw(adm, dr.id); ok(pdf.s === 200 && pdf.b.slice(0, 5).toString() === '%PDF-', 'PDF ochiladi');
-        /* 2-saqlash: admin Word'da tuzatdi */
-        fo.sessions[cfg.document.key].edited = fo.edit(docx0);
-        r = await adm('POST', '/api/reports/' + dr.id + '/save', {}); ok(r.s === 200 && fo.cbStatus === 200, 'tuzatilgan Word «Saqlash» orqali qaytib keldi (callback)');
-        ok(fo.lastText && fo.lastText.indexOf('TUZATILDI-OO') >= 0, 'PDF ga aylantirilgan Word’da admin tuzatishi bor');
-        pdf = await raw(adm, dr.id); const t1 = pdfText(pdf.b, 'oo1'); if (t1) ok(t1.indexOf('TUZATILDI-OO') >= 0, 'PDF matnida admin tuzatishi bor');
-        /* Bekor qilish: yopilganda (status 2) saqlanmagan o'zgarish PDF ga o'tmaydi */
-        const before = (await adm('GET', '/api/reports')).j.list.filter(x => x.id === dr.id)[0].hash;
-        fo.files['/files/cancel.docx'] = fo.edit(docx0); r = await fetch(cfg.editorConfig.callbackUrl, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + OOm.jwtSign({ payload: { status: 2, key: cfg.document.key, url: fo.base + '/files/cancel.docx' } }) }, body: JSON.stringify({ status: 2, key: cfg.document.key, url: fo.base + '/files/cancel.docx' }) });
-        ok(r.status === 200 && (await adm('GET', '/api/reports')).j.list.filter(x => x.id === dr.id)[0].hash === before, 'Bekor qilinganda hujjat o‘zgarmaydi');
-        /* imzolash */
+        const t1 = pdfText(pdf.b, 'ed1'); if (t1) ok(t1.indexOf('TUZATILDI-SAYT') >= 0, 'PDF matnida admin tuzatishi bor');
+        r = await adm('PUT', '/api/reports/' + dr.id + '/doc', { blocks: [{ t: 'bor-emas' }] }); ok(r.s === 400, 'noto‘g‘ri blok rad etiladi');
+        /* ---- imzolash (Google Drive) ---- */
         r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: 'noto‘g‘ri' }); ok(r.s === 403, 'noto‘g‘ri parol bilan imzolanmaydi');
         r = await cl('POST', '/api/reports/' + dr.id + '/sign', { password: 'Mijoz12345' }); ok(r.s === 403, 'operator imzolay olmaydi');
         const nA0 = ((await cl2('GET', '/api/state')).j.alog || []).length;
         r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 200 && r.j.rec.status === 'Imzolangan' && r.j.rec.signedBy && /^https:\/\/drive\.google\.com\/file\/d\/.+\/view$/.test(r.j.rec.drive), 'hujjat imzolandi va Google Drive’ga saqlandi: ' + r.j.rec.drive);
-        const driveLink = r.j.rec.drive; const did = r.j.rec.drive.split('/d/')[1].split('/')[0], dfile = GG.mockFile(did); ok(dfile && dfile.slice(0, 5).toString() === '%PDF-', 'Drive’dagi fayl — imzolangan PDF');
+        const driveLink = r.j.rec.drive, did = driveLink.split('/d/')[1].split('/')[0], dfile = GG.mockFile(did); ok(dfile && dfile.slice(0, 5).toString() === '%PDF-', 'Drive’dagi fayl — imzolangan PDF');
         pdf = await raw(adm, dr.id); ok(pdf.b.equals(dfile), 'saytdagi va Drive’dagi PDF bir xil');
-        const t2 = pdfText(pdf.b, 'oo2'); if (t2) { const pages = t2.split('\f').filter(x => x.trim()).length, seals = (t2.match(/ELEKTRON IMZO/g) || []).length; ok(pages >= 1 && seals === pages && t2.indexOf('TUZATILDI-OO') >= 0 && t2.indexOf('QORALAMA') < 0, 'imzo muhri har betda (' + seals + '/' + pages + '), tuzatish saqlangan'); ok(!/Tekshirish|verify|localhost|skanerlang/i.test(t2), 'muhrda «Haqiqiyligini tekshirish» yozuvi va havola yo‘q'); }
+        const t2 = pdfText(pdf.b, 'ed2'); if (t2) { const pages = t2.split('\f').filter(x => x.trim()).length, seals = (t2.match(/ELEKTRON IMZO/g) || []).length; ok(pages >= 1 && seals === pages && t2.indexOf('TUZATILDI-SAYT') >= 0 && t2.indexOf('QORALAMA') < 0, 'imzo muhri har betda (' + seals + '/' + pages + '), tuzatish saqlangan'); ok(!/Tekshirish|verify|localhost|skanerlang/i.test(t2), 'muhrda «Haqiqiyligini tekshirish» yozuvi va havola yo‘q'); }
         try { fsx.writeFileSync(process.env.REP_OUT ? process.env.REP_OUT + '/signed.pdf' : '/dev/null', pdf.b); } catch (e) { /* ixtiyoriy */ }
-        const recS = require('../src/db').get('reports', dr.id); ok(recS.signed.url === driveLink, 'QR kod Google Drive’dagi PDF ga olib boradi'); ok(!fsx.existsSync(require('../src/reports').docxPath(recS)), 'imzolangach Word nusxasi tozalandi');
-        r = await adm('POST', '/api/reports/' + dr.id + '/edit', {}); ok(r.s === 409, 'imzolangan hujjatni tahrirlab bo‘lmaydi');
+        const recS = require('../src/db').get('reports', dr.id); ok(recS.signed.url === driveLink, 'QR kod Google Drive’dagi PDF ga olib boradi');
+        r = await adm('PUT', '/api/reports/' + dr.id + '/doc', { blocks }); ok(r.s === 409, 'imzolangan hujjatni tahrirlab bo‘lmaydi');
         r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 409, 'ikkinchi marta imzolanmaydi');
         r = await adm('DELETE', '/api/reports/' + dr.id); ok(r.s === 409, 'imzolangan hujjat o‘chirilmaydi');
         const Lc3 = await cl2('GET', '/api/reports'); ok(Lc3.j.list.some(x => x.id === dr.id && x.status === 'Imzolangan'), 'imzolangach mijozga ko‘rinadi');
@@ -441,15 +423,22 @@ const srv = app.listen(0, async () => {
         const pg = await fetch(base + '/verify/' + dr.id + '?h=' + vi.code); const html = await pg.text(); ok(pg.status === 200 && html.indexOf('haqiqiy') >= 0 && html.indexOf('Mijoz Ikki') < 0, 'tekshiruv sahifasi ochiladi, mijoz ismi ko‘rsatilmaydi');
         const pr2 = await fetch(base + '/verify/' + dr.id + '/pdf?h=0000000000000000'); ok(pr2.status === 403, 'nazorat kodisiz PDF ochilmaydi');
         const nf0 = await fetch(base + '/verify/R999999'); ok(nf0.status === 404, 'noma‘lum hujjat topilmadi');
-        /* qoralamani o'chirish: Word nusxasi ham o'chadi */
-        const other = drafts.filter(x => x.id !== dr.id && (!free || x.id !== free.id))[0]; r = await adm('POST', '/api/reports/' + other.id + '/edit', {}); ok(r.s === 200, 'boshqa qoralama ham ochiladi');
-        const dp = require('../src/reports').docxPath(other); ok(fsx.existsSync(dp), 'Word nusxa yaratildi'); r = await adm('DELETE', '/api/reports/' + other.id); ok(r.s === 200 && !fsx.existsSync(dp), 'qoralama va Word nusxasi o‘chirildi');
+        /* Drive'siz imzolash (Google ulanmagan holat): QR saytdagi tekshiruv sahifasiga olib boradi */
+        const free = drafts.filter(x => x.id !== dr.id && x.scope === 'client')[0];
+        r = await adm('PUT', '/api/reports/' + free.id + '/doc', { blocks: (await adm('GET', '/api/reports/' + free.id + '/doc')).j.blocks }); ok(r.s === 200, 'ikkinchi qoralama ham saqlandi');
+        r = await adm('POST', '/api/reports/' + free.id + '/sign', { password: process.env.ADMIN_PASSWORD, noDrive: true }); ok(r.s === 200 && !r.j.rec.drive && require('../src/db').get('reports', free.id).signed.url.indexOf('/verify/' + free.id) > 0, 'Drive’siz imzolash ishlaydi (QR saytga)');
+        const vf = await fetch(base + '/api/repverify/' + free.id).then(x => x.json()); ok(vf.ok && vf.intact, 'Drive’siz imzolangan hujjat tekshiruvdan o‘tadi');
+        /* qoralamani o'chirish */
+        const other = drafts.filter(x => x.id !== dr.id && x.id !== free.id)[0]; r = await adm('DELETE', '/api/reports/' + other.id); ok(r.s === 200, 'qoralama o‘chirildi');
         pdf = await raw(adm, other.id); ok(pdf.s === 403 || pdf.s === 404, 'o‘chirilgan qoralama PDF si yo‘q');
-        const gst = (await adm('GET', '/api/google/status')).j; ok(gst.on && gst.mock, 'Google (sinov) ulangan holatda'); r = await cl2('GET', '/api/google/status'); ok(r.s === 403, 'mijoz Google holatini ko‘ra olmaydi');
-        r = await cl2('GET', '/api/oo/status'); ok(r.s === 403, 'mijoz ONLYOFFICE holatini ko‘ra olmaydi');
-        r = await adm('GET', '/api/google/connect'); ok(r.s === 409 || r.s === 302 || r.s === 200, 'Google ulash so‘rovi javob beradi');
+        /* ---- Google ulanishi ---- */
+        const gst = (await adm('GET', '/api/google/status')).j; ok(gst.on && gst.mock && /\/api\/google\/callback$/.test(gst.redirect), 'Google (sinov) ulangan holatda, redirect manzili ko‘rsatiladi');
+        r = await cl2('GET', '/api/google/status'); ok(r.s === 403, 'mijoz Google holatini ko‘ra olmaydi');
+        r = await cl2('POST', '/api/google/cred', { cid: 'a.apps.googleusercontent.com', secret: 'GOCSPX-1234567890' }); ok(r.s === 403, 'mijoz Google kalitini yoza olmaydi');
+        r = await adm('POST', '/api/google/cred', { cid: 'xato', secret: 'GOCSPX-1234567890' }); ok(r.s === 400, 'noto‘g‘ri Client ID rad etiladi');
+        r = await adm('POST', '/api/google/cred', { cid: '123-abc.apps.googleusercontent.com', secret: 'GOCSPX-1234567890' }); ok(r.s === 200 && r.j.status.configured && r.j.status.src === 'site' && r.j.status.cid === '123-abc.apps.googleusercontent.com', 'Google kalitlari saytdan saqlandi');
+        ok(!JSON.stringify((await adm('GET', '/api/google/status')).j).includes('GOCSPX'), 'Client secret brauzerga qaytarilmaydi');
         r = await fetch(base + '/api/google/callback?code=x&state=yo‘q', { redirect: 'manual' }); ok([401, 400].indexOf(r.status) >= 0, 'Google callback kirishsiz/noto‘g‘ri state rad etiladi');
-        fo.server.close(); delete process.env.ONLYOFFICE_URL; delete process.env.ONLYOFFICE_JWT_SECRET; delete process.env.BARLOS_INNER_URL;
       }
       const made = await require('../server.js').reportLoop(); const na2 = (await adm('GET', '/api/reports')).j.list.length; ok(na2 >= na, 'avtomatik tsikl xatosiz ishladi');
       r = await adm('POST', '/api/settings', { rep: { co: { name: 'BARLOS MChJ', stir: '123456789' }, own: { charter: 5e9, retained: 2e8 }, rate: { mgmt: 1.5, custody: 0.05, success: 10, hurdle: 0, profitTax: 15, divTax: 5, vat: 12, minOwn: 5, limit: 40, days: 365 }, tax: { vatPayer: 'Tekshiring', vatExempt: 'Tekshiring' } } }); ok(r.s === 200, 'hisobot sozlamalari saqlandi');
@@ -495,6 +484,27 @@ const srv = app.listen(0, async () => {
         r = await cB('POST', '/api/chat/' + dm + '/send', { text: 'Salom!' }); ok(r.s === 200 && r.j.msg.seq === 1, 'DM yuborildi');
         r = await cA('POST', '/api/chat/' + dm + '/send', { text: 'Va alaykum' }); ok(r.s === 200 && r.j.msg.seq === 2, 'javob: ' + r.s + JSON.stringify(r.j)); r = await cA('GET', '/api/chat/' + dm); ok(r.j.msgs.length === 2 && r.j.msgs[1].prev === r.j.msgs[0].hash, 'hash zanjiri ulangan');
         r = await adm('GET', '/api/chat/' + dm); ok(r.s === 403, 'begona chatni o‘qiy olmaydi (admin ham a’zo bo‘lmasa)');
+        /* ---- chatda fayl yuborish (2.22.0) ---- */
+        { const upl = async (c, chat, name, buf, q) => { const x = await fetch(base + '/api/chat/' + chat + '/upload?name=' + encodeURIComponent(name) + (q || ''), { method: 'POST', headers: { 'content-type': 'application/octet-stream', cookie: c.ck() }, body: buf }); let j = {}; try { j = await x.json(); } catch (e) { /* JSON emas */ } return { s: x.status, j }; };
+          const got = async (c, chat, seq, q) => { const x = await fetch(base + '/api/chat/' + chat + '/file/' + seq + (q || ''), { headers: { cookie: c.ck() } }); return { s: x.status, b: Buffer.from(await x.arrayBuffer()), h: x.headers }; };
+          const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'), pdfb = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF'), txt = Buffer.from('maxfiy hisobot\n');
+          r = await upl(cB, dm, 'rasm.png', png, '&caption=' + encodeURIComponent('Mana rasm')); ok(r.s === 200 && r.j.msg.att && r.j.msg.att.kind === 'image' && r.j.msg.text === 'Mana rasm' && r.j.msg.seq === 3, 'rasm izoh bilan yuborildi: ' + r.s + JSON.stringify(r.j)); const iseq = r.j.msg.seq;
+          r = await upl(cB, dm, 'hisobot.pdf', pdfb); ok(r.s === 200 && r.j.msg.att.mime === 'application/pdf' && r.j.msg.att.size === pdfb.length, 'PDF yuborildi'); const pseq = r.j.msg.seq;
+          r = await upl(cB, dm, 'xavfli.html', Buffer.from('<script>alert(1)</script>')); ok(r.s === 200 && r.j.msg.att.kind === 'file' && r.j.msg.att.mime === 'application/octet-stream', 'HTML fayl oddiy fayl sifatida (brauzerda ochilmaydi)'); const hseq = r.j.msg.seq;
+          r = await upl(cB, dm, 'soxta.png', Buffer.from('bu rasm emas, matn')); ok(r.s === 200 && r.j.msg.att.kind === 'file', 'rasm kengaytmali, lekin rasm bo‘lmagan fayl rasm hisoblanmaydi');
+          r = await upl(cB, dm, 'n.txt', txt); const tseq = r.j.msg.seq; ok(r.s === 200 && r.j.msg.att.kind === 'file', 'matn fayl yuborildi');
+          r = await upl(cB, dm, 'bosh.txt', Buffer.alloc(0)); ok(r.s === 400, 'bo‘sh fayl rad etiladi');
+          r = await upl(cB, dm, 'katta.bin', Buffer.alloc(15 * 1024 * 1024 + 10, 1)); ok(r.s === 413 || r.s === 400, 'katta fayl (>15 MB) rad etiladi: ' + r.s);
+          r = await got(cA, dm, iseq); ok(r.s === 200 && r.b.equals(png) && r.h.get('content-type') === 'image/png', 'qabul qiluvchi rasmni ko‘radi'); ok(/inline/.test(r.h.get('content-disposition') || '') && r.h.get('x-content-type-options') === 'nosniff', 'rasm brauzerda ochiladi, nosniff');
+          r = await got(cA, dm, hseq); ok(r.s === 200 && /attachment/.test(r.h.get('content-disposition') || '') && r.h.get('content-type') === 'application/octet-stream', 'HTML faqat yuklab olinadi');
+          r = await got(cA, dm, tseq, '?dl=1'); ok(r.s === 200 && r.b.equals(txt) && /n\.txt/.test(r.h.get('content-disposition') || ''), 'matn fayl nomi bilan yuklab olinadi');
+          r = await got(adm, dm, iseq); ok(r.s === 403, 'begona (a’zo bo‘lmagan) faylni ololmaydi');
+          r = await got(cA, dm, 1); ok(r.s === 404, 'faylsiz xabar uchun 404');
+          r = await upl(adm, dm, 'a.txt', txt); ok(r.s === 403, 'a’zo bo‘lmagan fayl yubora olmaydi');
+          r = await cA('GET', '/api/chat/' + dm); ok(r.j.msgs.length >= 7 && r.j.msgs.filter(m => m.att).length >= 5 && !JSON.stringify(r.j).includes('"sha"'), 'xabarlarda fayl ma’lumoti bor, ichki sha ko‘rinmaydi'); ok(typeof r.j.chat.peer === 'number', 'o‘qilganlik (peer) hisoblanadi');
+          r = await cA('GET', '/api/chat/' + dm + '/verify'); ok(r.j.ok === true, 'fayllar bilan ham xabarlar zanjiri butun');
+          const cdb = require('../src/db'), mm = cdb.get('cmsg', dm + ':0000003'); mm.att.sha = '0'.repeat(64); cdb.put('cmsg', mm, true); r = await cA('GET', '/api/chat/' + dm + '/verify'); ok(r.j.ok === false, 'fayl hashi almashtirilsa zanjir buzilganini ko‘rsatadi'); mm.att.sha = require('crypto').createHash('sha256').update(png).digest('hex'); cdb.put('cmsg', mm, true);
+          r = await cA('GET', '/api/chat/' + dm + '/verify'); ok(r.j.ok === true, 'asl holatida zanjir tiklandi'); }
         await cA('POST', '/api/me/profile', { dm: 'staff' }); r = await cB('POST', '/api/chat/' + dm + '/send', { text: 'yana' }); ok(r.s === 403, 'faqat xodimlardan qabul qilish: ' + r.s + JSON.stringify(r.j));
         await cA('POST', '/api/me/profile', { dm: 'all' });
         r = await adm('POST', '/api/chat/dm', { to: me1.id }); ok(r.s === 200, 'xodim istalgan mijozga yoza oladi');
