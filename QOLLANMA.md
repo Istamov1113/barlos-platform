@@ -53,39 +53,44 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
-## 2.21.0: Hisobotlar ONLYOFFICE (Word kabi) da tahrirlanadi, QR Google Drive'dagi PDFga olib boradi
+## 2.22.0: Hisobotlar faqat saytda tahrirlanadi, Google Drive'ni saytdan ulash, yangi Chat, yangi Bosh sahifa, tezroq ishlash
 
-### Qanday ishlaydi
-1. Hisobot avtomatik yoki «Hozir tayyorlash» orqali yaratiladi. Ro'yxatda faqat **✎ (Tahrirlash)** ikoni turadi, yonida 4 bosqich belgisi: **Tayyor → Tahrirlandi (PDF) → Imzolandi → Drive'da**. Bosqichlar bajarilgan sari yashil bo'lib boradi (ustiga olib borsangiz nomi chiqadi).
-2. ✎ bosilsa hujjat to'liq ekranda **Word kabi** ochiladi (ONLYOFFICE). Matn, jadval, shrift — hammasini Word'dagidek tuzatasiz. Tepada faqat ikki ikon: **✓ Saqlash** va **✕ Bekor qilish**.
-3. **✓ Saqlash** → hujjat avtomatik **PDF** ga aylanadi va PDF ko'rinadi. Faqat shundan keyin **✍ Imzolash** chiqadi. **✕ Bekor qilish** — o'zgarishlar tashlab yuboriladi.
-4. **✍ Imzolash**: parolingizni kiriting. PDFning **har bir betiga QR kod va imzo muhri** qo'yiladi (imzolagan, vaqt, hujjat raqami, nazorat kodi), PDF **Google Drive'ga saqlanadi**, hujjat qulflanadi va mijozga ko'rinadi.
-5. **QR kod skanerlansa, to'g'ridan-to'g'ri Google Drive'dagi PDF fayl ochiladi** (saytga emas). Muhrda «Haqiqiyligini tekshirish» yozuvi va havola yo'q.
-6. Imzolangan hujjat o'zgarmaydi. Tuzatish kerak bo'lsa ↻ **Yangi versiya** (yangi qoralama). Qoralamani PDF ko'rinishidagi oynada 🗑 bilan o'chirasiz.
+**ONLYOFFICE olib tashlandi.** Endi hech qanday qo'shimcha dastur yoki server kerak emas. Agar 2.21.0 ni o'rnatgan bo'lsangiz, `.env` dagi `ONLYOFFICE_*` qatorlarini o'chirib tashlashingiz mumkin (qolsa ham zarari yo'q).
 
-**Muhim:** QR Drive'dagi faylga olib borishi uchun Drive'dagi PDF «havola bilan hamma ko'ra oladi» qilib saqlanadi (o'qish uchun). Havolani bilgan odam PDFni ko'ra oladi. Hujjatda mijoz ma'lumotlari bor — shuni hisobga oling. Google hisobingiz sizniki, fayllar «BARLOS hisobotlar» papkasida.
+### 1. Hisobotlar: tahrirlash saytning o'zida
+1. Hisobot ro'yxatida **✎** ni bosing — hujjat saytning o'zida to'liq ekranda ochiladi (sarlavha, matn, jadval bloklari). Tepada ikki ikon: **✓ Saqlash** va **✕ Bekor qilish**.
+2. **✓ Saqlash** → hujjat PDF ga aylanadi va PDF ko'rinadi. Shundan keyingina **✍ Imzolash** chiqadi.
+3. **✍ Imzolash**: parolingizni kiriting. PDFning har bir betiga QR kod va imzo muhri qo'yiladi, hujjat qulflanadi va mijozga ko'rinadi.
+4. **Google Drive ulangan bo'lsa**: PDF Drive'ga saqlanadi va QR shu fayl havolasiga olib boradi. **Ulanmagan bo'lsa yoki «Drive'siz imzolash» belgisi qo'yilsa**: PDF faqat saytda saqlanadi va QR saytdagi tekshirish sahifasiga olib boradi. Ya'ni Google ulanmagani imzolashga xalaqit bermaydi.
+5. Imzolangan hujjat o'zgarmaydi. Tuzatish kerak bo'lsa ↻ **Yangi versiya**.
 
-### A. ONLYOFFICE'ni o'rnatish (serverda, taxminan 15 daqiqa)
-ONLYOFFICE Docs — bepul «Community» varianti (20 tagacha bir vaqtdagi ulanish). Server kamida 4 GB xotira (RAM) talab qiladi.
-1. Domeningizga yana bitta yozuv qo'shing: `office.sizning-domen.uz` → serveringiz IP manzili (A yozuvi).
-2. `docker-compose.yml` va `Caddyfile` shu ZIP ichida tayyor (ONLYOFFICE xizmati qo'shilgan). `.env` fayliga yozing:
-   - `ONLYOFFICE_URL=https://office.sizning-domen.uz`
-   - `ONLYOFFICE_JWT_SECRET=` uzun tasodifiy matn (masalan 40 ta harf-raqam). Xuddi shu qiymat `docker-compose.yml` dagi `JWT_SECRET` uchun ham ishlatiladi (`.env` dan olinadi).
-   - `ONLYOFFICE_INNER_URL=http://onlyoffice` va `BARLOS_INNER_URL=http://app:3000` (Docker ichidagi manzillar; tayyor yozilgan).
-   - `DOMAIN=sizning-domen.uz` (avvaldan bor).
-3. Serverda `cd /root/barlos` ichida: `docker compose up -d --build`. ONLYOFFICE birinchi marta 2-3 daqiqada ishga tushadi.
-4. Tekshirish: brauzerda `https://office.sizning-domen.uz/healthcheck` — `true` chiqsa tayyor. BARLOS → Hisobotlar → PDF hisobotlar: yuqoridagi kartada ONLYOFFICE yonida **yashil nuqta** bo'ladi.
-5. Docker'siz o'rnatsangiz: ONLYOFFICE'ni o'z qo'llanmasi bo'yicha o'rnating, uning manzilini `ONLYOFFICE_URL` ga, JWT sirini `ONLYOFFICE_JWT_SECRET` ga yozing. Muhim: **ONLYOFFICE ham https da bo'lishi shart** (sayt https da bo'lgani uchun brauzer boshqa holatda bloklaydi), va ONLYOFFICE serveri BARLOS saytiga ichkaridan murojaat qila olishi kerak.
+### 2. Google Drive'ni saytning o'zidan ulash (avval `.env` kerak edi — endi kerak emas)
+Hisobotlar → PDF hisobotlar → yuqoridagi Google kartasida **qalam ikoni** (Google kalitlari va yo'riqnoma) ni bosing. Sayt qadamma-qadam ko'rsatadi:
+1. console.cloud.google.com → yangi loyiha (BARLOS).
+2. **Google Drive API** ni Enable qiling.
+3. OAuth consent screen: ilova nomi BARLOS, External, o'z Gmail'ingizni Test users ga qo'shing, keyin **Publish app (In production)**.
+4. Clients → Create client → **Web application**. «Authorized redirect URIs» ga sayt ko'rsatgan manzilni (nusxalash uchun bosiladi) **aynan shunday** yozing.
+5. Chiqqan **Client ID** va **Client secret** ni shu yerdagi maydonlarga kiriting → **Saqlash** → **zanjir (ulash) ikoni**ni bosing → Google'da ruxsat bering.
+Ulanish bo'lmasa, sayt sababini aniq yozadi (masalan «redirect manzil mos emas»). Avvalgi usul (`.env` ichida `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) ham ishlayveradi.
+**Eslatma:** Drive'dagi PDF «havolani bilgan hamma ko'ra oladi» rejimida saqlanadi. Hujjatda mijoz ma'lumoti bor — shuni hisobga oling.
 
-### B. Google Drive'ni ulash (bir marta, taxminan 10 daqiqa)
-1. console.cloud.google.com ga o'z Google hisobingiz bilan kiring → yuqorida «Yangi loyiha» (nomi: BARLOS).
-2. «APIs & Services» → «Library» → **Google Drive API** ni qidirib «Enable» bosing.
-3. «OAuth consent screen» → User type: **External** → ilova nomi BARLOS, email o'zingizniki → «Test users» ga o'z Gmail'ingizni qo'shing → saqlang. Keyin shu sahifada **«Publish app» (In production)** ni bosing. (Bosmasangiz, ulanish 7 kundan keyin o'chib qoladi.)
-4. «Credentials» → «Create credentials» → **OAuth client ID** → turi **Web application** → «Authorized redirect URIs» ga yozing: `https://sizning-domen.uz/api/google/callback` (domenni o'zingiznikiga almashtiring; `.env` dagi `PUBLIC_URL` bilan bir xil bo'lsin).
-5. Chiqqan **Client ID** va **Client secret** ni serverdagi `.env` fayliga yozing: `GOOGLE_CLIENT_ID=...` va `GOOGLE_CLIENT_SECRET=...`. Serverni qayta ishga tushiring.
-6. BARLOS → Hisobotlar → PDF hisobotlar → yuqoridagi kartada Google Drive yoniga **bog'lash (zanjir) ikoni**ni bosing. Google «ilova tekshirilmagan» deb ogohlantirsa: «Advanced» → «Go to BARLOS» → ruxsat bering. BARLOS faqat o'zi yaratgan fayllarga kira oladi, Drive'ingizdagi boshqa fayllarni ko'rmaydi.
+### 3. Chat (Telegram uslubida)
+Chatda endi fayl yuborish mumkin: skrepka tugmasi, sudrab tashlash yoki rasmni nusxalab qo'yish (Ctrl+V). Rasm va PDF chatning o'zida ochiladi, boshqa fayllar yuklab olinadi. Bir fayl 15 MB gacha. Xabarlar yonida vaqt va o'qilganlik belgisi, emoji, kunlar bo'yicha ajratish bor. Fayllar xabar zanjiriga (o'zgartirib bo'lmaydigan yozuvga) bog'langan: fayl almashtirilsa, «Tekshirish» buni ko'rsatadi.
+**Zaxira nusxa haqida muhim:** chat fayllari `data/chatfiles` papkasida, imzolangan PDFlar `data/reports` da turadi. Zaxira olganda **butun `data` papkasini** nusxalang (sayt ichidagi avtomatik zaxira faqat bazani oladi).
 
-**Halol eslatma (nima sinalgan, nima sinalmagan):** bu versiya soxta ONLYOFFICE va soxta Google serverlari bilan to'liq sinalgan (tahrirlash sozlamasi, JWT imzolari, «Saqlash» → PDF, bekor qilish, imzolash, Drive'ga yuklash, QR → Drive havolasi, mijozga ko'rinishi). **Haqiqiy ONLYOFFICE va haqiqiy Google bilan birinchi marta sizning serveringizda ishlaydi** — bu yerdan ularga ulanib bo'lmaydi. Muammo chiqsa, ekrandagi xato matnini yuboring. Tahrirlagich oynasining o'zi (Word ko'rinishi) ONLYOFFICE tomonidan chiziladi.
+### 4. Yangi Bosh sahifa
+- **Umumiy portfellar qiymati** — tashkil etilgan kundan hozirgacha chiziqli grafik (1 oy / 3 oy / 6 oy / 1 yil / Hammasi). Sichqonchani grafik ustiga olib borsangiz har bir kun uchun qiymat, kiritilgan summa va foyda ko'rinadi. Punktir chiziq — kiritilgan sof mablag'.
+- **Mijozlar va hisoblar** jadvalida CoinMarketCap kabi **7 kunlik, 30 kunlik o'zgarish %** va **30 kunlik mini-grafik** (o'sgan yashil, tushgan qizil).
+- Umumiy taqsimot (doira) va hisoblar foydasi (ustunlar). Mijoz o'z hisobi uchun xuddi shunday grafikni ko'radi.
+Grafiklar saytda saqlangan narx tarixidan chiziladi, internetga murojaat qilmaydi. Kirim-chiqim hisobga olinadi: pul kiritish foyda sifatida ko'rinmaydi.
+
+### 5. Tezlik: «Kesh» rejimi
+Sayt sekin ishlashining asosiy sabablari — tashqi Google shriftlari va tashqi narx manbalariga tez-tez murojaat. Endi:
+- Shriftlar saytning o'zida (tashqi so'rov yo'q), sahifalar siqilib uzatiladi.
+- **Sozlamalar → Mutaxassis → «Ma'lumot rejimi»**: **Kesh (tez, tavsiya, hozirgi holat)** — narxlar va tarix tashqi saytlardan soatda 1 marta (tarix 6 soatda 1 marta) yangilanadi, qolgan hammasi saytning ichidagi saqlangan ma'lumotdan olinadi, server qayta ishga tushganda narx faqat eskirgan bo'lsa yangilanadi. **Jonli** — avvalgidek (5 daqiqada bir). Narxni darhol yangilash kerak bo'lsa «Narxlarni yangilash» tugmasi har doim ishlaydi.
+- Chat ro'yxati va chart ichki so'rovlari kamaytirildi.
+
+**Halol eslatma (nima sinalgan, nima sinalmagan):** barcha avtomatik testlar o'tdi (soxta Google va soxta birja serverlari bilan), Bosh sahifa, Chat va Sozlamalar brauzerda (Playwright) tekshirildi, tashqi so'rovlar yo'qligi tasdiqlandi. **Haqiqiy Google Drive bilan birinchi marta siz sinab ko'rasiz** — bu yerdan haqiqiy Google'ga ulanib bo'lmaydi. Agar xato chiqsa, saytda chiqqan xabarni menga yuboring.
 
 ## 2.19.0: Komissiya birjaga qarab + hisobotlar (qoralama → tahrir → imzo → mijozga)
 

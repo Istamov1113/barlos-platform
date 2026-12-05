@@ -7,18 +7,6 @@ services:
       DATA_DIR: /data
     volumes:
       - barlos-data:/data
-  onlyoffice:                      # hisobotlarni Word kabi tahrirlash uchun (ixtiyoriy: kerak bo'lmasa shu xizmatni o'chirib qo'ying)
-    image: onlyoffice/documentserver:latest
-    restart: unless-stopped
-    environment:
-      JWT_ENABLED: "true"
-      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET}
-      JWT_HEADER: Authorization
-      ALLOW_PRIVATE_IP_ADDRESS: "true"   # ONLYOFFICE ichki tarmoqdagi BARLOS (http://app:3000) ga murojaat qila olishi uchun
-      ALLOW_META_IP_ADDRESS: "true"
-    volumes:
-      - oo-data:/var/www/onlyoffice/Data
-      - oo-log:/var/log/onlyoffice
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -35,7 +23,5 @@ services:
       - app
 volumes:
   barlos-data:
-  oo-data:
-  oo-log:
   caddy-data:
   caddy-config:

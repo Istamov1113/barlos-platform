@@ -96,7 +96,7 @@
 
   /* ----- hisob umumiy ko'rinishi ----- */
   function accOverview(acc) {
-    var s = summary(acc), V = s.V, h = '<div class="stack">';
+    var s = summary(acc), V = s.V, h = '<div class="stack">' + (B.pvCard ? B.pvCard(acc.id, 'Hisob qiymati dinamikasi') : '');
     h += '<div class="grid2 hm"><section class="card stack"><h2>Hisob holati</h2><div class="stats">' +
       '<div class="stat"><small>Joriy qiymat</small><b>' + money(s.T) + '</b></div><div class="stat"><small>Kiritilgan sof mablag’</small><b>' + money(s.dep) + '</b></div>' +
       '<div class="stat"><small>Foyda</small><b class="' + (s.pl >= 0 ? 'good' : 'bad') + '">' + (s.pl >= 0 ? '+' : '') + money(s.pl) + '</b></div>' +
@@ -117,21 +117,33 @@
   }
   B.acts.pickacc = function (el) { ST.accId = el.getAttribute('data-v'); };
 
+  /* umumiy taqsimot: barcha hisoblar bo'yicha aktivlar + hisoblar foydasi */
+  function allocCard(rows, tot) {
+    var m = {}, items = []; rows.forEach(function (r) { r.s.V.items.forEach(function (i) { if (!(i.val > 0)) return; var o = m[i.x.id]; if (o) o.val += i.val; else { o = m[i.x.id] = { x: i.x, val: i.val, qty: 0 }; items.push(o); } }); });
+    var T = items.reduce(function (t, i) { return t + i.val; }, 0), h = '';
+    if (T > 0) { var d = donut({ T: T, items: items }); h += '<div class="grid2 hm"><section class="card"><h2>Umumiy taqsimot</h2><p class="sub">Barcha mijozlar portfeli birgalikda: tur, guruh va aktiv. Bo‘lakka yaqinlashing.</p><div style="margin-top:10px" class="ratio-wrap">' + d.svg + '<div class="ratio-c"><b class="num">' + rows.length + '</b><span>hisob</span></div></div>' + d.legend + '</section>'; }
+    var mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.s.pl); }).concat([1]));
+    h += (T > 0 ? '' : '<div class="grid2 hm">') + '<section class="card"><h2>Hisoblar foydasi</h2><p class="sub">Joriy qiymat − kiritilgan mablag‘.</p><div class="bars">' + rows.slice().sort(function (x, y) { return y.s.pl - x.s.pl; }).map(function (r) { var w = Math.max(2, Math.abs(r.s.pl) / mx * 100); return '<div class="brow link" role="button" tabindex="0" data-act="openacc" data-v="' + r.a.id + '"><span class="bn">' + esc(r.a.owner) + '</span><span class="bt"><i class="' + (r.s.pl >= 0 ? 'up' : 'dn') + '" style="width:' + w.toFixed(1) + '%"></i></span><b class="num ' + (r.s.pl >= 0 ? 'good' : 'bad') + '">' + (r.s.pl >= 0 ? '+' : '') + money(r.s.pl) + '</b></div>'; }).join('') + '</div></section></div>';
+    return h;
+  }
+
   /* ----- admin bosh sahifasi: barcha mijozlar va hisoblar ----- */
   function adminHome() {
     var accs = D().accounts.filter(function (a) { return !a.archived; }), rows = accs.map(function (a) { var s = summary(a), u = (D().users || []).filter(function (x) { return x.id === a.uid; })[0]; return { a: a, s: s, u: u }; });
     var tot = rows.reduce(function (t, r) { t.T += r.s.T; t.dep += r.s.dep; return t; }, { T: 0, dep: 0 });
-    var h = '<div class="stack">' + (B.todoCard ? B.todoCard() : '') + '<section class="card"><div class="stats"><div class="stat"><small>Jami boshqaruvdagi mablag‘</small><b>' + money(tot.T) + '</b></div><div class="stat"><small>Jami kiritilgan</small><b>' + money(tot.dep) + '</b></div><div class="stat"><small>Jami foyda</small><b class="' + (tot.T - tot.dep >= 0 ? 'good' : 'bad') + '">' + money(tot.T - tot.dep) + '</b></div><div class="stat"><small>Hisoblar soni</small><b>' + accs.length + '</b></div></div></section>';
+    var pl = tot.T - tot.dep, plp = tot.dep > 0 ? pl / tot.dep * 100 : null;
+    var h = '<div class="stack"><div class="dash-top"><div class="stack">' + (B.todoCard ? B.todoCard() : '') + '<section class="card"><div class="stats vstats"><div class="stat"><small>Jami boshqaruvdagi mablag‘</small><b>' + money(tot.T) + '</b></div><div class="stat"><small>Jami kiritilgan</small><b>' + money(tot.dep) + '</b></div><div class="stat"><small>Jami foyda</small><b class="' + (pl >= 0 ? 'good' : 'bad') + '">' + (pl >= 0 ? '+' : '') + money(pl) + (plp == null ? '' : ' <small>(' + sgn(plp, 2) + ')</small>') + '</b></div><div class="stat"><small>Hisoblar soni</small><b>' + accs.length + '</b></div></div></section></div>' + (B.pvCard ? B.pvCard('all', 'Umumiy portfellar qiymati') : '') + '</div>';
     h += '<section class="card"><div class="row sb"><h2>Mijozlar va hisoblar</h2><span class="muted">Qatorni bosing: hisobni ochish</span></div>';
     if (!rows.length) return h + empty('Hali mijozlar yo‘q', 'Mijoz o‘zi “Hisob ochish” orqali ro‘yxatdan o‘tadi. Ular shu yerda paydo bo‘ladi.') + '</section></div>';
     rows.sort(function (x, y) { return y.s.T - x.s.T; });
-    h += '<div class="tw"><table><thead><tr><th>Mijoz</th><th>Hisob turi</th><th class="n">Kiritilgan summa</th><th class="n">Joriy qiymat</th><th class="n">Foyda</th><th class="n">Foyda %</th><th class="n">Koeff.</th></tr></thead><tbody>';
+    h += '<div class="tw"><table><thead><tr><th>Mijoz</th><th>Hisob turi</th><th class="n">Kiritilgan summa</th><th class="n">Joriy qiymat</th><th class="n">Foyda</th><th class="n">Foyda %</th><th class="n">Koeff.</th><th class="n">7 kun</th><th class="n">30 kun</th><th class="n">30 kunlik grafik</th></tr></thead><tbody>';
     rows.forEach(function (r) {
       var pp = r.s.dep > 0 ? r.s.pl / r.s.dep * 100 : null;
-      h += '<tr class="rowlink" data-act="openacc" data-v="' + r.a.id + '"><td><b>' + esc(r.a.owner) + '</b><div class="muted mini">' + esc(r.u ? r.u.email : '') + '</div></td><td>' + esc(r.a.name) + '</td><td class="n">' + money(r.s.dep) + '</td><td class="n">' + money(r.s.T) + '</td><td class="n ' + (r.s.pl >= 0 ? 'good' : 'bad') + '">' + (r.s.pl >= 0 ? '+' : '') + money(r.s.pl) + '</td><td class="n ' + (pp == null ? '' : pp >= 0 ? 'good' : 'bad') + '">' + (pp == null ? '—' : sgn(pp, 2)) + '</td><td class="n">' + (r.s.ratio != null ? r.s.ratio.toFixed(3) : '—') + '</td></tr>';
+      h += '<tr class="rowlink" data-act="openacc" data-v="' + r.a.id + '"><td><b>' + esc(r.a.owner) + '</b><div class="muted mini">' + esc(r.u ? r.u.email : '') + '</div></td><td>' + esc(r.a.name) + '</td><td class="n">' + money(r.s.dep) + '</td><td class="n">' + money(r.s.T) + '</td><td class="n ' + (r.s.pl >= 0 ? 'good' : 'bad') + '">' + (r.s.pl >= 0 ? '+' : '') + money(r.s.pl) + '</td><td class="n ' + (pp == null ? '' : pp >= 0 ? 'good' : 'bad') + '">' + (pp == null ? '—' : sgn(pp, 2)) + '</td><td class="n">' + (r.s.ratio != null ? r.s.ratio.toFixed(3) : '—') + '</td>' + (B.pvCells ? B.pvCells(r.a.id) : '') + '</tr>';
     });
-    h += '<tr><td><b>Jami</b></td><td></td><td class="n"><b>' + money(tot.dep) + '</b></td><td class="n"><b>' + money(tot.T) + '</b></td><td class="n"><b>' + money(tot.T - tot.dep) + '</b></td><td></td><td></td></tr>';
-    return h + '</tbody></table></div></section>' + (B.isAdmin() && B.usersCard ? B.usersCard() : '') + '</div>';
+    h += '<tr><td><b>Jami</b></td><td></td><td class="n"><b>' + money(tot.dep) + '</b></td><td class="n"><b>' + money(tot.T) + '</b></td><td class="n"><b>' + money(tot.T - tot.dep) + '</b></td><td></td><td></td>' + (B.pvCells ? B.pvCells('all') : '') + '</tr>';
+    h += '</tbody></table></div></section>' + allocCard(rows, tot);
+    return h + (B.isAdmin() && B.usersCard ? B.usersCard() : '') + '</div>';
   }
   B.acts.openacc = function (el) { ST.accId = el.getAttribute('data-v'); ST.tab.acc = 'umumiy'; ST.page = 'bosh'; window.scrollTo(0, 0); };
   B.acts.backacc = function () { ST.accId = null; };

@@ -128,7 +128,7 @@ function plan(a) {
   return out;
 }
 const NAMEOF = { bitget: 'Binance/Bitget', yahoo: 'Yahoo Finance', stooq: 'Stooq', history: 'BARLOS narx tarixi' };
-const cache = new Map(); const clearCache = () => cache.clear();
+const cache = new Map(); const clearCache = () => cache.clear(); let TTL = 20000; const setTtl = ms => { TTL = Math.max(5000, +ms || 20000); };
 /* Provayderdan kunlik shamlar (UTC yarim tun bo'yicha tekislangan). full=true: butun tarix */
 const dnorm = cs => { const m = new Map(); cs.forEach(c => { const t = Math.floor(c.t / 86400) * 86400; m.set(t, { t, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v || 0 }); }); return [...m.values()].sort((x, y) => x.t - y.t); };
 async function daily(a, full) {
@@ -147,7 +147,7 @@ async function get(a, tf, store) {
   store = store || {}; const hist = store.ph, hc = store.hc || [];
   if (!TFS[tf]) throw new Error('Vaqt oralig‘i noto‘g‘ri');
   const key = a.id + '|' + tf + '|' + (a.csym || '') + '|' + (a.src ? a.src.type + ':' + a.src.ref : '') + '|' + hc.length, hit = cache.get(key);
-  if (hit && Date.now() - hit.t < 20000) return hit.v;
+  if (hit && Date.now() - hit.t < TTL) return hit.v;
   let v;
   if (['D', 'W', 'M'].indexOf(tf) >= 0) {
     /* Kunlik/haftalik/oylik: faqat serverdagi saqlangan tarix (hc). Provayderga so'rov yo'q: tarix aktiv qo'shilganda bir marta olinadi, keyin kuniga bir marta to'ldiriladi. */
@@ -173,4 +173,4 @@ async function get(a, tf, store) {
   }
   cache.set(key, { t: Date.now(), v }); return v;
 }
-module.exports = { dayKeyFor, daily, get, TFS, fromHistory, aggregate, plan, rollup, closeRule, clearCache };
+module.exports = { dayKeyFor, daily, get, TFS, fromHistory, aggregate, plan, rollup, closeRule, clearCache, setTtl };

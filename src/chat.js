@@ -4,7 +4,7 @@
      hash(n) = SHA-256( hash(n-1) | chat | n | muallif | vaqt | javob | matn )
    va har bir hash serverning yashirin kaliti bilan HMAC imzolanadi. Bu SHIFRLASH EMAS: server xabarlarni o'qiy oladi.
    Zanjir faqat keyin yashirincha o'zgartirilgan / o'chirilgan / tartibi buzilgan xabarlarni aniqlaydi. */
-const crypto = require('crypto');
+const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const db = require('./db');
 const auth = require('./auth');
 
@@ -17,7 +17,7 @@ function secret() {
 const sig = h => crypto.createHmac('sha256', secret()).update(h).digest('hex').slice(0, 32);
 const pad = n => String(n).padStart(7, '0');
 const mid = (chat, seq) => chat + ':' + pad(seq);
-const body = m => [m.chat, m.seq, m.uid, m.t, m.reply || 0, m.fwd ? m.fwd.chat + '#' + m.fwd.seq : '', m.sys ? 1 : 0, m.text].join('\u001f');
+const body = m => [m.chat, m.seq, m.uid, m.t, m.reply || 0, m.fwd ? m.fwd.chat + '#' + m.fwd.seq : '', m.sys ? 1 : 0, m.text].concat(m.att ? ['F:' + m.att.sha + ':' + m.att.name + ':' + m.att.size] : []).join('\u001f');   /* fayl bo'lsa, uning SHA-256 si ham zanjirga kiradi */
 const genesis = c => sha('BARLOS|chat|' + c.id + '|' + c.created + '|' + c.owner);
 
 const selMsgs = db.db.prepare("SELECT json FROM docs WHERE coll='cmsg' AND id>=? AND id<? ORDER BY id");
@@ -35,7 +35,7 @@ function append(chat, uid, text, o) {
   const c = db.get('chat', chat.id || chat); if (!c) throw new Error('Chat topilmadi');
   const seq = (c.n || 0) + 1, t = o.t || Date.now(), prev = c.tip || genesis(c);
   const m = { id: mid(c.id, seq), chat: c.id, seq, uid, t, text, reply: o.reply || 0 };
-  if (o.fwd) m.fwd = o.fwd; if (o.sys) m.sys = 1;
+  if (o.fwd) m.fwd = o.fwd; if (o.sys) m.sys = 1; if (o.att) m.att = o.att;
   m.prev = prev; m.hash = sha(prev + '|' + body(m)); m.sig = sig(m.hash);
   db.put('cmsg', m, true);
   c.n = seq; c.tip = m.hash; c.lastT = t; if (c.m && c.m[uid]) c.m[uid].read = seq;
@@ -87,11 +87,24 @@ const code = () => crypto.randomBytes(5).toString('hex');
 function clip(s, n) { s = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 function metaOf(c, uid) {
   const m = c.m && c.m[uid], o = { id: c.id, type: c.type, title: c.title, about: c.about || '', public: !!c.public, role: m ? m.r : null, n: c.n || 0, unread: m ? Math.max(0, (c.n || 0) - (m.read || 0)) : 0, disc: c.disc || '', ch: c.ch || '', tip: c.tip || '', lastT: c.lastT || c.created, cnt: Object.keys(c.m || {}).length, post: canPost(c, uid), manage: canManage(c, uid) };
+  o.peer = Object.keys(c.m || {}).filter(x => x !== uid).reduce((mx, x) => Math.max(mx, c.m[x].read || 0), 0);   /* boshqalar o'qigan oxirgi xabar (✓✓ uchun) */
   if (c.type === 'dm') { const other = Object.keys(c.m).filter(x => x !== uid)[0]; o.other = pubU(other || uid); o.title = o.other.name; }
   if (o.manage) o.code = c.code || '';
   return o;
 }
-const msgPub = m => ({ seq: m.seq, uid: m.uid, t: m.t, text: m.text, reply: m.reply || 0, fwd: m.fwd || null, sys: m.sys || 0, cc: m.cc || 0, hash: m.hash, prev: m.prev });
+const msgPub = m => ({ seq: m.seq, uid: m.uid, t: m.t, text: m.text, reply: m.reply || 0, fwd: m.fwd || null, sys: m.sys || 0, cc: m.cc || 0, hash: m.hash, prev: m.prev, att: m.att ? { name: m.att.name, size: m.att.size, kind: m.att.kind, mime: m.att.mime } : null });
+
+/* ---------- fayllar (rasm, PDF, hujjat...): data/chatfiles/<sha256>. Mazmuni heshga kiradi, nomi va hajmi xabarda saqlanadi ---------- */
+const FDIR = () => { const d = path.join(process.env.DATA_DIR || path.join(__dirname, '..', 'data'), 'chatfiles'); fs.mkdirSync(d, { recursive: true }); return d; };
+const MAXF = 15 * 1024 * 1024;
+const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const INL = Object.assign({ pdf: 'application/pdf' }, IMG);          /* faqat shular brauzerda ochiladi; qolgani yuklab olinadi (xavfsizlik) */
+const extOf = n => { const m = /\.([A-Za-z0-9]{1,8})$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; };
+function cleanName(n) { n = String(n || 'fayl').replace(/[\u0000-\u001f\\/:*?"<>|]/g, '_').replace(/^\.+/, '').trim().slice(0, 120); return n || 'fayl'; }
+function isImg(buf) {      /* kengaytmaga ishonmaymiz: haqiqiy rasm belgilarini tekshiramiz */
+  if (buf.length < 12) return false; const h = buf.slice(0, 12);
+  return (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4e && h[3] === 0x47) || (h[0] === 0xff && h[1] === 0xd8) || h.slice(0, 3).toString() === 'GIF' || (h.slice(0, 4).toString() === 'RIFF' && h.slice(8, 12).toString() === 'WEBP');
+}
 
 /* ---------- marshrutlar ---------- */
 function mount(app, h) {
@@ -99,7 +112,7 @@ function mount(app, h) {
   const rate = new Map();
   function limit(uid) { const t = Date.now(), a = (rate.get(uid) || []).filter(x => t - x < 10000); if (a.length >= 15) throw bad('Juda tez yozyapsiz. Biroz kuting.', 429); a.push(t); rate.set(uid, a); }
   const need = (req, id) => { const c = db.get('chat', id); if (!c) throw bad('Chat topilmadi.', 404); if (!c.m || !c.m[req.user.id]) throw bad('Siz bu chat a’zosi emassiz.', 403); return c; };
-  const lastOf = c => { const l = last(c.id, 1)[0]; return l ? { text: clip(l.text, 80), t: l.t, uid: l.uid, sys: l.sys || 0 } : null; };
+  const lastOf = c => { const l = last(c.id, 1)[0]; return l ? { text: clip(l.text, 80), t: l.t, uid: l.uid, sys: l.sys || 0, att: l.att ? l.att.kind : '' } : null; };
 
   app.get('/api/chat/list', ANY, wrap((req, res) => {
     const u = req.user, mine = [], dir = [];
@@ -155,6 +168,35 @@ function mount(app, h) {
     Object.keys(c.m).slice(0, 300).forEach(id => { users[id] = pubU(id); });
     ms.forEach(m => { if (!users[m.uid]) users[m.uid] = pubU(m.uid); });
     res.json({ chat: metaOf(c, req.user.id), members: Object.keys(c.m).map(id => Object.assign({ r: c.m[id].r }, users[id] || pubU(id))), users, msgs: ms.map(msgPub), n: c.n || 0, tip: c.tip || '' });
+  }));
+  const express = require('express');
+  /* Fayl yuborish: xom (binary) tana; ?name=...&caption=...&reply=...  */
+  app.post('/api/chat/:id/upload', ANY, express.raw({ type: () => true, limit: MAXF + 1024 }), wrap((req, res) => {
+    const u = req.user, c = need(req, req.params.id), buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!buf.length) throw bad('Fayl bo‘sh.'); if (buf.length > MAXF) throw bad('Fayl 15 MB dan oshmasin.', 413);
+    if (!canPost(c, u.id)) throw bad(c.type === 'channel' ? 'Kanalga faqat adminlar yozadi.' : 'Yozishga ruxsat yo‘q.', 403);
+    if (c.type === 'dm') { const o = Object.keys(c.m).filter(x => x !== u.id)[0], ou = auth.byId(o); if (ou && ou.blocked) throw bad('Foydalanuvchi bloklangan.', 403); if (!isStaff(u) && ou && !isStaff(ou) && prof(o).dm === 'staff') throw bad('Bu foydalanuvchi faqat xodimlardan xabar qabul qiladi.', 403); }
+    limit(u.id);
+    const name = cleanName(req.query.name), ext = extOf(name), caption = String(req.query.caption || '').replace(/\r\n/g, '\n').trim().slice(0, 1000);
+    const kind = IMG[ext] && isImg(buf) ? 'image' : 'file', sha256 = sha(buf);
+    const mime = kind === 'image' ? IMG[ext] : (INL[ext] && ext === 'pdf' && buf.slice(0, 5).toString() === '%PDF-' ? 'application/pdf' : 'application/octet-stream');
+    const fp = path.join(FDIR(), sha256); if (!fs.existsSync(fp)) fs.writeFileSync(fp, buf);
+    let reply = +req.query.reply || 0; if (reply && !getMsg(c.id, reply)) reply = 0;
+    const att = { name, size: buf.length, kind, mime, sha: sha256 };
+    const m = db.tx(() => {
+      const r = append(c, u.id, caption, { reply, att });
+      if (c.type === 'channel' && c.disc && db.get('chat', c.disc)) { const g = append(c.disc, u.id, caption, { fwd: { chat: c.id, seq: r.seq }, att }); const cm = db.get('cmsg', r.id); cm.cm = g.seq; db.put('cmsg', cm, true); }
+      return r;
+    });
+    req.ad = 'Chatga fayl yubordi: ' + name; res.json({ ok: true, msg: msgPub(m) });
+  }));
+  app.get('/api/chat/:id/file/:seq', ANY, wrap((req, res) => {
+    const c = need(req, req.params.id), m = getMsg(c.id, +req.params.seq); if (!m || !m.att) throw bad('Fayl topilmadi.', 404);
+    const fp = path.join(FDIR(), m.att.sha); if (!/^[0-9a-f]{64}$/.test(m.att.sha) || !fs.existsSync(fp)) throw bad('Fayl serverda topilmadi.', 404);
+    const inline = !req.query.dl && m.att.mime !== 'application/octet-stream';
+    res.setHeader('Content-Type', m.att.mime); res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'private, max-age=31536000, immutable'); res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+    res.setHeader('Content-Disposition', (inline ? 'inline' : 'attachment') + "; filename*=UTF-8''" + encodeURIComponent(m.att.name)); res.setHeader('Content-Length', m.att.size);
+    fs.createReadStream(fp).pipe(res);
   }));
   app.post('/api/chat/:id/send', ANY, wrap((req, res) => {
     const u = req.user, c = need(req, req.params.id), b = req.body || {}, text = String(b.text || '').replace(/\r\n/g, '\n').trim();

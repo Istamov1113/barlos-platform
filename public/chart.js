@@ -754,7 +754,7 @@
       else if (a === 'indp') onField(t); else if (t.tagName === 'INPUT' && t.type === 'file') doUpload(t.files); else onField(t);
     });
     root.addEventListener('input', function (e) { var t = e.target, a = t.getAttribute('data-ch'); if (a === 'alname' || a === 'almsg' || a === 'alv' || a === 'alp' || a === 'mp' && t.type === 'number' || a === 'dtcolor' || a === 'dpt' && t.type === 'number' || a === 'dlv' && t.type !== 'checkbox' || a === 'dp' && t.type !== 'checkbox' && t.tagName !== 'SELECT' || a === 'cs' && (t.type === 'number' || t.type === 'color')) onField(t); });
-    setInterval(function () { if (CH.root && document.body.contains(CH.root) && !document.hidden) load(false, true).then(function () { }); }, 30000);
+    setInterval(function () { if (CH.root && document.body.contains(CH.root) && !document.hidden) load(false, true).then(function () { }); }, 60000);
     setInterval(tick, 1000);
   }
   function defaults() { var d = [{ id: nid(), k: 'vol', on: true, p: {} }]; if (B.isAdmin()) d.unshift({ id: nid(), k: 'algobb', on: true, p: Object.assign({}, CAT.algobb.def) }); return d; }
