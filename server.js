@@ -310,7 +310,7 @@ app.get('/api/state', ANY, wrap((req, res) => {
   out.alerts = db.all('alerts').filter(a => a.uid === u.id); out.alog = db.all('alog').filter(a => a.uid === u.id).sort((x, y) => y.t - x.t).slice(0, 20);
   if (isStaff) {
     out.signals = db.all('signals'); out.orders = db.all('orders'); out.exch = exchanges.info();
-    out.settings.autoRel = st.autoRel; out.settings.priceMin = st.priceMin; out.settings.priceT = st.priceT; out.settings.fxAuto = st.fxAuto; out.settings.ext = st.ext || 'kesh';
+    out.settings.autoRel = st.autoRel; out.settings.priceMin = st.priceMin; out.settings.priceT = st.priceT; out.settings.fxAuto = st.fxAuto; out.settings.ext = st.ext || 'kesh'; out.settings.sim = st.sim !== false;
   }
   if (u.role === 'admin') {
     out.audit = db.all('audit').sort((a, b) => b.t - a.t).slice(0, 5000);
@@ -711,12 +711,22 @@ function doSend(o, by, auto, fillPrice) {
     o.status = 'Bajarilgan'; o.stage = 'Yakunlangan'; o.by = by; o.fin = t; o.blk = blk; o.fill = { qty: pr.ord, price, fee: pr.feeTot, feeAsset: pr.feeAsset, at: t, manual: true }; db.put('orders', o); return 'ok';
   });
 }
+/* SIMULYATSIYA: haqiqiy birjaga HECH QACHON so'rov yuborilmaydi. Order darhol, API kalitlarsiz, avtomatik bajariladi
+   (limit — order narxida, bozor narxida — aktivning joriy narxida; komissiya sozlamadagi stavka bo'yicha). */
+const simOn = () => settings().sim !== false;
+function simFill(o, by, auto) {
+  const x = loadS().assets.filter(a => a.id === o.aid)[0], price = o.ot === 'MARKET' && x && x.price > 0 ? x.price : o.price;
+  const r = doSend(o, by, auto, price);
+  if (r === 'ok') { const c = db.get('orders', o.id); c.sim = true; c.fill.sim = true; c.fill.manual = false; db.put('orders', c); }
+  return r;
+}
 /* Signal bosqichidagi orderni birjaga joylash (Signal -> Order) */
 async function placeOrder(o, by) {
   if (sending.has(o.id)) throw bad('Order hozir yuborilmoqda.');
   sending.add(o.id);
   try {
     const cur = db.get('orders', o.id); if (!cur || Core.stageOf(cur) !== 'Signal') throw bad('Order Signal bosqichida emas.');
+    if (simOn() && cur.ex !== 'Mock') throw bad('Simulyatsiya rejimi yoqilgan: haqiqiy birjaga order yuborilmaydi.');
     const ad = exchanges.get(cur.ex); if (!ad) throw bad(cur.ex + ' uchun API yo‘q.');
     if (!ad.ready()) throw bad(cur.ex + ' API ulanmagan: .env fayliga ' + ad.need + ' yozing.');
     const S = loadS(), x = S.assets.filter(a => a.id === cur.aid)[0], pr = Core.poolRun(S, x, cur.side, cur.price, undefined, cur.ordOv);
@@ -771,6 +781,11 @@ function receiveSignal(x, side, price, srcName) {
   s.ord = o.id; db.put('signals', s);
   if (o.pr.state === 'none') { o.status = 'Rad etilgan'; o.stage = 'Bekor'; o.by = 'Tizim'; o.fin = now(); db.put('orders', o); return { s, o, msg: 'Hech bir hisob uchun ruxsat yo‘q, order rad etildi.' }; }
   db.put('orders', o);
+  /* simulyatsiya: order darhol va avtomatik bajariladi (haqiqiy bozorga chiqmaydi, API kalit kerak emas) */
+  if (simOn() && o.ex !== 'Mock' && o.pr.state === 'fill') {
+    try { simFill(o, 'Tizim', true); return { s, o, msg: 'Signal saqlandi va simulyatsiyada avtomatik bajarildi.' }; }
+    catch (e) { const c = db.get('orders', o.id); if (c && Core.stageOf(c) === 'Signal') { c.xerr = e.message.slice(0, 200); db.put('orders', c); } }
+  }
   /* avtomatik rejim: faqat API ulangan birjada order o'zi joylanadi (qolgan hollarda admin tasdiqlaydi) */
   if (settings().autoRel && o.pr.state === 'fill') { const ad = exchanges.get(o.ex); if (ad && ad.ready()) { placeOrder(o, 'Tizim').catch(e => { const c = db.get('orders', o.id); if (c && Core.stageOf(c) === 'Signal') { c.xerr = e.message.slice(0, 200); db.put('orders', c); } console.error('avto order:', e.message); }); return { s, o, msg: 'Signal saqlandi, order birjaga yuborilmoqda.' }; } }
   return { s, o, msg: 'Signal saqlandi, hisob-kitob tayyor.' };
@@ -799,6 +814,7 @@ app.post('/api/orders/:id/edit', A, wrap((req, res) => {
 app.post('/api/orders/:id/send', A, wrap(async (req, res) => {
   const o = db.get('orders', req.params.id); if (!o || Core.stageOf(o) !== 'Signal') throw bad('Order topilmadi yoki Signal bosqichida emas.', 404);
   req.ad = o.id + ' ' + o.sym + ' ' + o.side + ' → ' + o.ex;
+  if (simOn() && o.ex !== 'Mock') { const r = simFill(o, 'Admin', true); if (r === 'wait') throw bad('Umumiy hajm minimal summadan kam: bajarib bo‘lmaydi.'); return res.json({ ok: true, result: r === 'ok' ? 'sim' : r }); }
   if (exchanges.get(o.ex)) { const c = await placeOrder(o, 'Admin'); return res.json({ ok: true, result: 'order', xid: c.xid }); }
   /* API'siz birja: bajarilgan narxni qo'lda kiritish */
   const r = doSend(o, 'Admin', false, +(req.body || {}).price);
@@ -823,6 +839,7 @@ app.post('/api/settings', A, wrap((req, res) => {
   const s = settings(), b = req.body || {};
   if (b.fx && b.fx.USD !== undefined) { const v = +b.fx.USD; if (!(v > 0)) throw bad('Dollar kursi musbat bo‘lsin.'); s.fx = { USD: v }; s.fxT = now(); }
   ['autoRel', 'fxAuto'].forEach(k => { if (b[k] !== undefined) s[k] = !!b[k]; });
+  if (b.trade !== undefined) { if (['sim', 'real'].indexOf(b.trade) < 0) throw bad('Savdo rejimi noto‘g‘ri.'); s.sim = b.trade === 'sim'; }
   if (b.ext !== undefined) { if (['kesh', 'jonli'].indexOf(b.ext) < 0) throw bad('Ma‘lumot rejimi noto‘g‘ri.'); s.ext = b.ext; applyExt(); scheduleRefresh(); }
   ['nBase', 'nHold', 'nSell'].forEach(k => { if (b[k] !== undefined) { const v = Math.round(+b[k]); if (!(v >= 1 && v <= 50)) throw bad('N 1–50 oralig‘ida bo‘lsin.'); s[k] = v; } });
   if (b.benchRate !== undefined) { const v = +b.benchRate; if (!(v >= 0 && v <= 200)) throw bad('Taqqoslash stavkasi 0–200% oralig‘ida bo‘lsin.'); s.benchRate = v; }
