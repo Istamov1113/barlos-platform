@@ -51,6 +51,7 @@ const srv = app.listen(0, async () => {
     st = await cl('GET', '/api/state'); ok(st.j.tx.every(t => t.status === 'Bajarildi') && st.j.tx.length === 2, 'mijozda bekor qilinganlar ko‘rinmaydi');
     st = await adm('GET', '/api/state'); ok(st.j.tx.some(t => t.status !== 'Bajarildi') && st.j.tx.filter(t => t.id === buyId)[0].edits.length === 1, 'admin bekor va tahrir tarixini ko‘radi');
     r = await adm('POST', '/api/tx', { acc: acc1, aid: A.BTC, type: 'BUY', amount: 0.005, price: 80000 }); ok(r.s === 200, 'qayta BUY');
+    r = await adm('POST', '/api/settings', { trade: 'real' }); ok(r.s === 200, 'haqiqiy birja rejimi (sinov uchun soxta birjalar bilan)');
     /* signal -> order */
     r = await adm('POST', '/api/signals', { aid: A.BTC, side: 'SELL', price: 80000 }); ok(r.s === 200, 'signal: ' + JSON.stringify(r.j));
     st = await adm('GET', '/api/state'); ok(st.j.orders.length === 1 && st.j.signals.length === 1, 'order yaratildi'); const ord = st.j.orders[0]; ok(ord.status === 'Kutilmoqda' && ord.stage === 'Signal', 'order Signal bosqichida: ' + ord.status + '/' + ord.stage);
@@ -98,6 +99,18 @@ const srv = app.listen(0, async () => {
       ok(o.x1 && o.x1.price === 81000.5, 'Bitget ishlamasa zaxira manba: ' + JSON.stringify(o.x1)); ok(o.x2.error && /ENOTFOUND/.test(o.x2.error), 'xato sababi ko‘rinadi: ' + (o.x2.error || '').slice(0, 160));
       global.fetch = async () => ({ ok: false, status: 429, headers: { get: () => '1' } }); let em = ''; try { await src.http('https://uzse.uz/x', { tries: 1 }); } catch (e) { em = e.message; } ok(/429/.test(em), '429 aniqlanadi');
       global.fetch = of; }
+    /* SIMULYATSIYA: API kalitsiz, haqiqiy bozorga chiqmasdan, avtomatik bajariladi */
+    r = await adm('POST', '/api/settings', { trade: 'xxx' }); ok(r.s === 400, 'noto‘g‘ri savdo rejimi rad etiladi');
+    r = await adm('POST', '/api/settings', { trade: 'sim' }); ok(r.s === 200, 'simulyatsiya yoqildi'); st = await adm('GET', '/api/state'); ok(st.j.settings.sim === true, 'simulyatsiya holatda ko‘rinadi');
+    { const bt = st.j.assets.filter(x => x.sym === 'BTC')[0], nTx = st.j.tx.length, nOrd = st.j.orders.length; delete process.env.BINANCE_API_KEY; delete process.env.BITGET_API_KEY;
+      r = await adm('POST', '/api/signals', { aid: bt.id, side: 'BUY', price: 79000 }); ok(r.s === 200 && /simulyatsiya/i.test(r.j.msg), 'signal simulyatsiyada avtomatik bajarildi: ' + JSON.stringify(r.j));
+      st = await adm('GET', '/api/state'); const so = st.j.orders.filter(o => o.id === r.j.order)[0];
+      ok(so && so.stage === 'Yakunlangan' && so.status === 'Bajarilgan' && so.sim === true && !so.xid, 'order Yakunlangan, birjaga yuborilmagan (xid yo‘q)');
+      ok(st.j.orders.length === nOrd + 1 && st.j.tx.length > nTx && st.j.tx.some(t => t.blk && t.blk === so.blk), 'bitim mijozlar hisobiga yozildi');
+      r = await adm('POST', '/api/orders/' + so.id + '/send', {}); ok(r.s === 404 || r.s === 400, 'bajarilgan orderni qayta yuborib bo‘lmaydi');
+      r = await adm('POST', '/api/signals', { aid: bt.id, side: 'BUY', price: 79500 }); ok(r.s === 200, 'ikkinchi signal');
+      r = await adm('POST', '/api/orders/poll', {}); ok(r.s === 200 && r.j.n === 0, 'simulyatsiyada birjadan tekshirish kerak emas'); }
+    r = await adm('POST', '/api/settings', { trade: 'real' }); ok(r.s === 200, 'haqiqiy rejimga qaytarildi (sinov davomi uchun)');
     /* TradingView webhook olib tashlangan; qo'lda signal ishlaydi */
     r = await adm('POST', '/api/webhook/tradingview', { ticker: 'BTCUSDT', action: 'buy', price: 81000 }); ok(r.s === 404 || r.s === 401 || r.s === 415, 'webhook endi yo‘q: ' + r.s);
     const btc = st.j.assets.filter(x => x.sym === 'BTC')[0]; r = await adm('POST', '/api/signals', { aid: btc.id, side: 'BUY', price: 81000 }); ok(r.s === 200 && r.j.order, 'qo‘lda signal: ' + JSON.stringify(r.j));

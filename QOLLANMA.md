@@ -20,6 +20,7 @@ Avval A qismni bajaring. Hammasi ishlashiga ishonch hosil qilgach, B ga o'ting.
 - **Hech narsa o'chirilmaydi**: tranzaksiya faqat sabab bilan "Bekor qilingan" deb belgilanadi, aktiv faqat arxivlanadi.
 
 > **Muhim.** 2.17.0 dan boshlab Avto savdo birjaga (Binance, Bitget, IBKR) **haqiqiy order joylaydi** — kalitlarni o'zingiz `.env` ga yozasiz (pastdagi 2.17.0 bo'limi). Kalit kiritilmasa, sayt order joylamaydi va xabar beradi. Jet.uz va Bank uchun API yo'q: ular avvalgidek qo'lda tasdiqlanadi.
+> **2.23.0 dan:** Avto savdo sukut bo'yicha **Simulyatsiya** rejimida — haqiqiy birjaga hech narsa yuborilmaydi, API kalit kerak emas, orderlar avtomatik bajariladi (pastdagi 2.23.0 bo'limi). Haqiqiy birja faqat siz Sozlamalarda qo'lda yoqsangiz ishlaydi.
 
 > **Narx import qilish haqida halol eslatma.** Bitget, CoinMarketCap, Finviz, uzse.uz dan narx olish kodi yozilgan, lekin men uni o'z muhitimda jonli sinay olmadim (u yerdan bu saytlarga chiqish yopiq). Shuning uchun sizning serveringizda birinchi marta "Aktivlar → Manbalarni tekshirish" tugmasini bosing: har bir manba uchun yashil/qizil natija ko'rasiz. Qizil bo'lsa, xato matnini menga yuboring, tuzataman. Narxni har doim qo'lda ham kiritish mumkin.
 
@@ -52,6 +53,15 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 1. 2.2.1 ni o'rnating (data/ va .env ga tegmang), serverni qayta ishga tushiring.
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
+
+## 2.23.0: Avto savdo — Simulyatsiya rejimi (haqiqiy bozorga chiqmaydi, API kalit kerak emas)
+
+Avval «Binance API ulanmagan: .env fayliga BINANCE_API_KEY, BINANCE_API_SECRET yozing» xatosi chiqardi. Endi bu xato chiqmaydi:
+- **Simulyatsiya rejimi sukut bo'yicha yoqilgan.** Haqiqiy birjaga (Binance, Bitget, IBKR) **hech qachon** so'rov yuborilmaydi, API kalit va secret kerak emas.
+- **Orderlar avtomatik bajariladi:** signal kelishi bilan (qo'lda yoki avtomatik) order darhol «Yakunlangan» bo'ladi va bitim mijozlar hisobiga taqsimlanadi. Limit order — o'z narxida, «Bozor narxida» order — aktivning joriy narxida. Komissiya Sozlamalardagi stavka bo'yicha hisoblanadi. Orderlar jadvalida «simulyatsiya» belgisi turadi.
+- Kerak bo'lsa Signallar bo'limidagi «Bozorga yuborish» tugmasi ham ishlaydi (simulyatsiyada bajaradi).
+- Haqiqiy birjaga qaytish: **Sozlamalar → Mutaxassis → «Savdo rejimi» → Haqiqiy birja** (ogohlantirish chiqadi va `.env` da kalitlar bo'lishi kerak). Odatda buni qilmang.
+**Eslatma:** simulyatsiyada narx birjadan tasdiqlanmaydi — bu mashq/hisob-kitob rejimi; real pul harakati bo'lmaydi.
 
 ## 2.22.0: Hisobotlar faqat saytda tahrirlanadi, Google Drive'ni saytdan ulash, yangi Chat, yangi Bosh sahifa, tezroq ishlash
 

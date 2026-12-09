@@ -171,6 +171,7 @@
      Bosqichlar: Signal (hisoblangan, admin o'zgartiradi) -> Order (birjaga joylangan, faqat API kuzatadi) -> Yakunlangan (API tasdiqlagan) */
   var STAGE_CLS = { Signal: 'p-w', Order: 'p-b', Yakunlangan: 'p-sb', Bekor: 'p-h' };
   function stagePill(o) { var g = Core.stageOf(o); return '<span class="pill ' + STAGE_CLS[g] + '">' + esc(g === 'Bekor' ? o.status : g) + '</span>'; }
+  function simOn() { return D().settings.sim !== false; }
   function exApi(ex) { return (D().exch || []).filter(function (e) { return e.id === ex; })[0]; }
   B.acts.trtab = function (el) { ST.trTab = el.getAttribute('data-v'); };
   B.acts.autorel = function (el) { return post('/api/settings', { autoRel: !D().settings.autoRel }); };
@@ -179,6 +180,10 @@
   B.acts.pollord = function () { return post('/api/orders/poll', {}, 'Birja holati yangilandi'); };
   B.acts.sendord = function (el) {
     var id = el.getAttribute('data-v'), o = D().orders.filter(function (x) { return x.id === id; })[0];
+    if (simOn() && o.ex !== 'Mock') {
+      if (!confirm('Simulyatsiya: order darhol bajariladi va mijozlar hisobiga taqsimlanadi.\nHaqiqiy bozorga chiqmaydi.\n\n' + o.sym + ' ' + o.side + ' · narx ' + o.price + ' · ' + (o.ot === 'MARKET' ? 'bozor narxida' : 'limit'))) return false;
+      return post('/api/orders/' + id + '/send', {}, 'Order simulyatsiyada bajarildi va mijozlar hisobiga taqsimlandi');
+    }
     if (exApi(o.ex)) {
       if (!confirm(o.ex + ' birjasiga order yuborilsinmi?\n\n' + o.sym + ' ' + o.side + ' · narx ' + o.price + ' · ' + (o.ot === 'MARKET' ? 'bozor narxida' : 'limit') + '\n\nYuborilgach order o‘zgartirib bo‘lmaydi.')) return false;
       return post('/api/orders/' + id + '/send', {}, 'Order birjaga yuborildi. Bajarilishi API orqali kuzatiladi.');
@@ -196,7 +201,7 @@
   function editForm(o, x) {
     var k = function (n) { return 'oe_' + o.id + '_' + n; };
     return '<form data-form="ordedit" data-v="' + o.id + '" class="row" style="align-items:end;gap:10px;flex-wrap:wrap"><b>O‘zgartirish (faqat Signal bosqichida):</b>' +
-      '<label class="mini muted">Birja<br>' + sel(k('ex'), Core.exchOpts(x).map(function (e) { return [e, e + (exApi(e) ? (exApi(e).ready ? '' : ' (API ulanmagan)') : ' (API yo‘q — qo‘lda)')]; }), o.ex) + '</label>' +
+      '<label class="mini muted">Birja<br>' + sel(k('ex'), Core.exchOpts(x).map(function (e) { return [e, e + (simOn() ? '' : exApi(e) ? (exApi(e).ready ? '' : ' (API ulanmagan)') : ' (API yo‘q — qo‘lda)')]; }), o.ex) + '</label>' +
       '<label class="mini muted">Order turi<br>' + sel(k('ot'), [['LIMIT', 'Limit'], ['MARKET', 'Bozor narxida']], o.ot || 'LIMIT') + '</label>' +
       '<label class="mini muted">Narx<br><input type="number" step="any" min="0" ' + bind(k('price')).replace('value=""', 'value="' + o.price + '"') + ' style="width:120px"></label>' +
       '<label class="mini muted">Hajm (bo‘sh = hisoblangan)<br><input type="number" step="any" min="0" placeholder="' + +(+o.pr.tot).toFixed(8) + '" ' + bind(k('qty')).replace('value=""', 'value="' + (o.ordOv || '') + '"') + ' style="width:150px"></label>' +
@@ -227,6 +232,7 @@
     return h + '</div></td></tr>';
   }
   function exchBar() {
+    if (simOn()) return '<div class="row" style="gap:12px;flex-wrap:wrap"><span class="pill p-b">Simulyatsiya rejimi</span><span class="muted mini">Orderlar haqiqiy bozorga chiqmaydi va API kalit kerak emas: signal kelishi bilan avtomatik bajariladi.</span></div>';
     var ex = D().exch || []; if (!ex.length) return '';
     return '<div class="row" style="gap:12px;flex-wrap:wrap"><b>Birjalar (API):</b>' + ex.map(function (e) { return '<span class="pill ' + (e.ready ? 'p-b' : 'p-h') + '" title="' + (e.ready ? 'Kalit kiritilgan' : '.env faylida kerak: ' + esc(e.need)) + '">' + esc(e.id) + ': ' + (e.ready ? 'ulangan' : 'kalit yo‘q') + '</span>' + (e.ready ? ' <button class="btn ghost small" data-act="exchtest" data-v="' + e.id + '">Tekshirish</button>' : ''); }).join(' ') + '</div>';
   }
@@ -234,7 +240,7 @@
     if (!B.isAdmin()) return '<div class="stack">' + B.depSignals() + '</div>';
     var d = D(), st = d.settings, am = Core.assetMap(B.S()), tab = ST.trTab || 'ord';
     var h = '<div class="stack"><section class="card stack"><div class="row sb"><h2>Signal qabul qilish</h2><label class="switch"><input type="checkbox" ' + (st.autoRel ? 'checked ' : '') + 'data-act="autorel"> Avtomatik bozorga chiqarish</label></div>' +
-      '<p class="sub">Tartib: <b>Signal</b> keladi va hisob-kitob avtomatik tayyorlanadi (admin birja, narx, hajmni o‘zgartira oladi) → <b>Bozorga yuborish</b> bosilgach <b>Order</b> birjaga joylanadi (o‘zgartirib bo‘lmaydi, API kuzatadi) → birja bajarganini tasdiqlagach <b>Yakunlangan</b>: bitim mijozlar hisobiga haqiqiy narx va hajm bo‘yicha taqsimlanadi.</p>' + exchBar();
+      (simOn() ? '<p class="sub">Simulyatsiya: <b>Signal</b> kelishi bilan order <b>darhol va avtomatik bajariladi</b> (limit — o‘z narxida, bozor narxida — joriy narxda). Bitim mijozlar hisobiga taqsimlanadi. Haqiqiy bozorga hech narsa yuborilmaydi.</p>' : '<p class="sub">Tartib: <b>Signal</b> keladi va hisob-kitob avtomatik tayyorlanadi (admin birja, narx, hajmni o‘zgartira oladi) → <b>Bozorga yuborish</b> bosilgach <b>Order</b> birjaga joylanadi (o‘zgartirib bo‘lmaydi, API kuzatadi) → birja bajarganini tasdiqlagach <b>Yakunlangan</b>: bitim mijozlar hisobiga haqiqiy narx va hajm bo‘yicha taqsimlanadi.</p>') + exchBar();
     var tr = d.assets.filter(function (a) { return !a.archived && Core.tradable(a); });
     if (tr.length) h += '<form data-form="signal" class="row" style="align-items:end"><b>Qo‘lda signal:</b>' + sel('sg_aid', tr.map(function (a) { return [a.id, a.sym]; }), tr[0].id) + sel('sg_side', [['BUY', 'BUY'], ['SELL', 'SELL']], 'BUY') + '<input type="number" step="any" min="0" placeholder="Narx (bo‘sh = joriy)"' + bind('sg_price') + '><button class="btn small" type="submit">Yuborish</button></form>';
     h += '</section>';
@@ -259,7 +265,7 @@
         list.slice(0, 150).forEach(function (o) {
           var x = am[o.aid]; if (!x) return; var open = !!ST.open['ord' + o.id], g = Core.stageOf(o), f = o.fill || { qty: o.pr.ord || o.pr.tot, price: o.price }, xf = o.xf || {};
           var prog = g === 'Order' ? '<div class="muted mini">' + (xf.filled ? 'bajarildi ' + B.qtyStr(x, xf.filled) + ' / ' + B.qtyStr(x, o.xqty || o.pr.ord) : 'birjada kutilmoqda') + '</div>' : '';
-          h += '<tr class="rowlink" data-act="tog" data-v="ord' + o.id + '"><td>' + B.CHEV.replace('class="chev"', 'class="chev" style="transform:rotate(' + (open ? 180 : 0) + 'deg)"') + '</td><td class="mono">' + o.id + '<div class="muted mini">' + o.sid + '</div></td><td class="nowrap">' + fdt(isO ? o.t : (o.fin || o.t)) + '</td><td><div class="asset-cell">' + B.logo(x, 24) + '<b>' + esc(o.sym) + '</b></div></td><td><span class="pill ' + (o.side === 'BUY' ? 'p-b' : 'p-s') + '">' + o.side + '</span></td><td class="n">' + nf(isO ? o.price : f.price) + (isO && o.ot === 'MARKET' ? '<div class="muted mini">bozor narxida</div>' : '') + '</td><td class="n">' + B.qtyStr(x, isO ? (o.pr.ord || o.pr.tot) : f.qty) + '</td><td>' + esc(o.ex || '—') + (exApi(o.ex) || !isO ? '' : '<div class="muted mini">API yo‘q</div>') + '</td><td>' + stagePill(o) + prog + (o.xerr ? '<div class="bad mini" title="' + esc(o.xerr) + '">Birja xatosi</div>' : '') + (o.by && !isO ? '<div class="muted mini">' + esc(o.by) + '</div>' : '') + '</td><td class="act">' +
+          h += '<tr class="rowlink" data-act="tog" data-v="ord' + o.id + '"><td>' + B.CHEV.replace('class="chev"', 'class="chev" style="transform:rotate(' + (open ? 180 : 0) + 'deg)"') + '</td><td class="mono">' + o.id + '<div class="muted mini">' + o.sid + '</div></td><td class="nowrap">' + fdt(isO ? o.t : (o.fin || o.t)) + '</td><td><div class="asset-cell">' + B.logo(x, 24) + '<b>' + esc(o.sym) + '</b></div></td><td><span class="pill ' + (o.side === 'BUY' ? 'p-b' : 'p-s') + '">' + o.side + '</span></td><td class="n">' + nf(isO ? o.price : f.price) + (isO && o.ot === 'MARKET' ? '<div class="muted mini">bozor narxida</div>' : '') + '</td><td class="n">' + B.qtyStr(x, isO ? (o.pr.ord || o.pr.tot) : f.qty) + '</td><td>' + esc(o.ex || '—') + (o.sim ? '<div class="muted mini">simulyatsiya</div>' : (exApi(o.ex) || !isO ? '' : '<div class="muted mini">API yo‘q</div>')) + '</td><td>' + stagePill(o) + prog + (o.xerr ? '<div class="bad mini" title="' + esc(o.xerr) + '">Birja xatosi</div>' : '') + (o.by && !isO ? '<div class="muted mini">' + esc(o.by) + '</div>' : '') + '</td><td class="act">' +
             (g === 'Signal' ? '<button class="btn small" data-act="sendord" data-v="' + o.id + '">Bozorga yuborish</button> <button class="btn ghost small" data-act="cancelord" data-v="' + o.id + '">Bekor qilish</button>' : g === 'Order' ? '<span class="lock">Birjada</span>' : (o.blk ? '<span class="mono mini">' + o.blk + '</span>' : '')) + '</td></tr>';
           if (open) h += ordDetail(o, x, !isO);
         });
@@ -528,7 +534,8 @@
   B.acts.settheme = function (el) { ST.theme = el.getAttribute('data-v'); B.savePrefs(); B.applyTheme(); };
   B.acts.setcur = function (el) { ST.cur = el.getAttribute('data-v'); B.savePrefs(); };
   B.forms.sys = function () {
-    var f = ST.f, s = D().settings, body = { fxAuto: f.sy_auto != null ? !!f.sy_auto : s.fxAuto, nBase: f.sy_nb != null ? f.sy_nb : s.nBase, nHold: f.sy_nh != null ? f.sy_nh : s.nHold, nSell: f.sy_ns != null ? f.sy_ns : s.nSell, priceMin: f.sy_pm != null ? f.sy_pm : s.priceMin, ext: f.sy_ext != null ? f.sy_ext : (s.ext || 'kesh'), benchRate: f.sy_br != null ? f.sy_br : s.benchRate, benchPay: f.sy_bp != null ? f.sy_bp : s.benchPay };
+    var f = ST.f, s = D().settings, body = { fxAuto: f.sy_auto != null ? !!f.sy_auto : s.fxAuto, nBase: f.sy_nb != null ? f.sy_nb : s.nBase, nHold: f.sy_nh != null ? f.sy_nh : s.nHold, nSell: f.sy_ns != null ? f.sy_ns : s.nSell, priceMin: f.sy_pm != null ? f.sy_pm : s.priceMin, ext: f.sy_ext != null ? f.sy_ext : (s.ext || 'kesh'), trade: f.sy_trade != null ? f.sy_trade : (s.sim === false ? 'real' : 'sim'), benchRate: f.sy_br != null ? f.sy_br : s.benchRate, benchPay: f.sy_bp != null ? f.sy_bp : s.benchPay };
+    if (body.trade === 'real' && s.sim !== false ? false : (body.trade === 'real' && !confirm('DIQQAT: haqiqiy birja rejimi. Orderlar haqiqiy bozorga yuboriladi (API kalit .env da bo‘lsa). Davom etasizmi?'))) return false;
     if (f.sy_usd) body.fx = { USD: f.sy_usd }; return B.run(B.api('POST', '/api/settings', body), 'Sozlamalar saqlandi').then(function () { delete f.sy_usd; B.rerender(); });
   };
   function opts(name, list, cur) { return '<div class="opts">' + list.map(function (o) { return '<button class="opt" data-act="' + name + '" data-v="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '"><b>' + o[1] + '</b><small>' + o[2] + '</small></button>'; }).join('') + '</div>'; }
@@ -680,7 +687,7 @@
     if (tab === 'kompaniya') return '<div class="stack">' + bar + repCard() + contractCard() + payEditor() + '</div>';
     if (tab === 'mutaxassis') {
       return '<div class="stack">' + bar + '<section class="card stack"><h2>Mutaxassis sozlamalari</h2><p class="sub">Odatda o‘zgartirish shart emas — standart qiymatlar bilan ishlayveradi.</p><form data-form="sys" class="stack"><div class="form-grid">' +
-        fld('Ma‘lumot rejimi: kesh — tashqi saytlardan soatda 1 marta, jonli — tez-tez', sel('sy_ext', [['kesh', 'Kesh (tez, tavsiya)'], ['jonli', 'Jonli (sekinroq)']], ST.f.sy_ext != null ? ST.f.sy_ext : (s.ext || 'kesh'))) + fld('Narxlarni avto yangilash (daqiqa; kesh rejimida kamida 60)', '<input type="number" min="1" max="1440" data-bind="sy_pm" value="' + esc(ST.f.sy_pm != null ? ST.f.sy_pm : s.priceMin) + '">') + fld('Taqqoslash stavkasi, yillik % (portfel koeffitsienti)', '<input type="number" step="any" min="0" data-bind="sy_br" value="' + esc(ST.f.sy_br != null ? ST.f.sy_br : s.benchRate) + '">') + fld('Taqqoslash foizi qo‘shilishi', sel('sy_bp', [['none', 'Qo‘shilmaydi (oddiy foiz)'], ['monthly', 'Har oy qo‘shiladi'], ['quarterly', 'Har chorak qo‘shiladi'], ['yearly', 'Har yil qo‘shiladi']], s.benchPay || 'none')) + fld('N: odatiy', '<input type="number" min="1" data-bind="sy_nb" value="' + esc(ST.f.sy_nb != null ? ST.f.sy_nb : s.nBase) + '">') + fld('N: HOLD holatida', '<input type="number" min="1" data-bind="sy_nh" value="' + esc(ST.f.sy_nh != null ? ST.f.sy_nh : s.nHold) + '">') + fld('N: qarama-qarshi holatda', '<input type="number" min="1" data-bind="sy_ns" value="' + esc(ST.f.sy_ns != null ? ST.f.sy_ns : s.nSell) + '">') + '</div><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>' + stochCard() + '</div>';
+        fld('Savdo rejimi', sel('sy_trade', [['sim', 'Simulyatsiya (tavsiya): haqiqiy bozorga chiqmaydi'], ['real', 'Haqiqiy birja (API kalit kerak)']], ST.f.sy_trade != null ? ST.f.sy_trade : (s.sim === false ? 'real' : 'sim'))) + fld('Ma‘lumot rejimi: kesh — tashqi saytlardan soatda 1 marta, jonli — tez-tez', sel('sy_ext', [['kesh', 'Kesh (tez, tavsiya)'], ['jonli', 'Jonli (sekinroq)']], ST.f.sy_ext != null ? ST.f.sy_ext : (s.ext || 'kesh'))) + fld('Narxlarni avto yangilash (daqiqa; kesh rejimida kamida 60)', '<input type="number" min="1" max="1440" data-bind="sy_pm" value="' + esc(ST.f.sy_pm != null ? ST.f.sy_pm : s.priceMin) + '">') + fld('Taqqoslash stavkasi, yillik % (portfel koeffitsienti)', '<input type="number" step="any" min="0" data-bind="sy_br" value="' + esc(ST.f.sy_br != null ? ST.f.sy_br : s.benchRate) + '">') + fld('Taqqoslash foizi qo‘shilishi', sel('sy_bp', [['none', 'Qo‘shilmaydi (oddiy foiz)'], ['monthly', 'Har oy qo‘shiladi'], ['quarterly', 'Har chorak qo‘shiladi'], ['yearly', 'Har yil qo‘shiladi']], s.benchPay || 'none')) + fld('N: odatiy', '<input type="number" min="1" data-bind="sy_nb" value="' + esc(ST.f.sy_nb != null ? ST.f.sy_nb : s.nBase) + '">') + fld('N: HOLD holatida', '<input type="number" min="1" data-bind="sy_nh" value="' + esc(ST.f.sy_nh != null ? ST.f.sy_nh : s.nHold) + '">') + fld('N: qarama-qarshi holatda', '<input type="number" min="1" data-bind="sy_ns" value="' + esc(ST.f.sy_ns != null ? ST.f.sy_ns : s.nSell) + '">') + '</div><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>' + stochCard() + '</div>';
     }
     if (tab === 'zaxira') {
       var z = ''; 
