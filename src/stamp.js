@@ -18,9 +18,9 @@ async function stampPdf(buf, s) {
     pg.drawRectangle({ x: qx - 2, y: qy - 2, width: Q + 4, height: Q + 4, color: rgb(1, 1, 1) });
     for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) pg.drawRectangle({ x: qx + k * c, y: qy + Q - (r + 1) * c, width: c + 0.1, height: c + 0.1, color: INK });
     const tx = x0 + 8, tw = qx - tx - 8, put = (t, y, f, sz, col) => { let u = t; while (u.length > 3 && f.widthOfTextAtSize(u, sz) > tw) u = u.slice(0, -2); pg.drawText(u === t ? t : u + '…', { x: tx, y, size: sz, font: f, color: col }); };
-    put('ELEKTRON IMZO · BARLOS', y0 + Q - 6, fB, 8, GOLD);
-    put('Imzolagan: ' + s.name + ' · ' + s.dt, y0 + Q - 18, fR, 7.5, INK);
-    put('Hujjat № ' + s.id + ' · versiya ' + s.ver + ' · bet ' + (pi + 1) + '/' + pages.length, y0 + Q - 30, fR, 7.5, MUT);
+    put(s.head || 'ELEKTRON IMZO · BARLOS', y0 + Q - 6, fB, 8, GOLD);
+    put(s.l2 || ('Imzolagan: ' + s.name + ' · ' + s.dt), y0 + Q - 18, fR, 7.5, INK);
+    put((s.l3 || ('Hujjat № ' + s.id + ' · versiya ' + s.ver)) + ' · bet ' + (pi + 1) + '/' + pages.length, y0 + Q - 30, fR, 7.5, MUT);
     put('Nazorat kodi: ' + s.code, y0 + Q - 41, fR, 7, MUT);
   });
   return Buffer.from(await doc.save());

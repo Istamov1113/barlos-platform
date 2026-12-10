@@ -10,6 +10,7 @@ const sources = require('./src/sources');
 const candles = require('./src/candles');
 const contract = require('./src/contract');
 const reports = require('./src/reports');
+const tradedoc = require('./src/tradedoc');
 const chat = require('./src/chat');
 const profile = require('./src/profile');
 const hist = require('./src/hist');
@@ -27,7 +28,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Frame-Options', /^\/api\/(reports|orders|contracts|tx)\/[^/]+\/(pdf|proof)$/.test(req.path) ? 'SAMEORIGIN' : 'DENY'); /* PDF ko'rinishi sayt ichidagi oynada ochilishi uchun */
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
@@ -39,7 +40,7 @@ app.use(express.json({ limit: '300kb', verify: (req, res, buf) => { if (req.url.
 app.use(express.text({ type: ['text/*'], limit: '50kb' }));
 app.use('/api', auth.middleware);
 app.use('/api', (req, res, next) => {
-  if (req.method === 'POST' && !req.path.startsWith('/webhook') && !/^\/chat\/[^/]+\/upload$/.test(req.path) && !(req.headers['content-type'] || '').includes('application/json')) return res.status(415).json({ error: 'JSON kerak.' });
+  if (req.method === 'POST' && !req.path.startsWith('/webhook') && !/^\/chat\/[^/]+\/upload$/.test(req.path) && !/^\/(orders|tx|amal)\/[^/]+\/proof$/.test(req.path) && !(req.headers['content-type'] || '').includes('application/json')) return res.status(415).json({ error: 'JSON kerak.' });
   next();
 });
 const wrap = fn => (req, res) => { Promise.resolve().then(() => fn(req, res)).catch(e => { if (e && e.http) return res.status(e.http).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Server xatosi: ' + (e && e.message) }); }); };
@@ -110,7 +111,7 @@ function AU(req, action, detail, who) {
   const u = req && req.user, ua = auth.parseUA(req && req.headers && req.headers['user-agent']);
   db.put('audit', { id: 'L' + (100000 + db.seq('log')), t: now(), ip: (req && req.ip) || '', dev: ua.dev, os: ua.os, br: ua.br, uid: u ? u.id : '', actor: who || (u ? (u.name || u.email) : '—'), email: u ? u.email : '', role: u ? u.role : '', action, detail: String(detail || '').slice(0, 600) });
 }
-const ACTIONS = [[/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/doc$/, 'Hisobotni tahrirladi (PDF)'], [/^\/google\/cred$/, 'Google kalitlarini saqladi'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobot qoralamasini o‘chirdi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
+const ACTIONS = [[/^\/google\/disconnect$/, 'Google ulanishini uzdi'],[/^\/reports\/generate$/, 'Hisobot tayyorladi'], [/^\/reports\/[^/]+\/doc$/, 'Hisobotni tahrirladi (PDF)'], [/^\/google\/cred$/, 'Google kalitlarini saqladi'], [/^\/reports\/[^/]+\/sign$/, 'Hisobotni imzoladi'], [/^\/reports\/[^/]+$/, 'Hisobotni o‘chirdi'], [/^\/orders\/[^/]+\/(proof|regen-doc)$/, 'Bitim hujjatini yukladi/yaratdi'], [/^\/tx\/[^/]+\/proof$/, 'Amalga tasdiqlovchi PDF yukladi'], [/^\/reports\/[^/]+\/gdoc(\/pull)?$/, 'Google Docs orqali hisobotni tahrirladi'], [/^\/consent$/, 'Shartnoma bandlarini tasdiqladi'], [/^\/contract\/admin$/, 'Shartnoma bandlarini o‘zgartirdi'], [/^\/register$/, 'Ro‘yxatdan o‘tdi'], [/^\/login$/, 'Tizimga kirdi'], [/^\/verify$/, 'Emailni tasdiqladi'], [/^\/logout$/, 'Tizimdan chiqdi'], [/^\/reset$/, 'Parolni kod bilan tikladi'], [/^\/me$/, 'Profilni o‘zgartirdi'], [/^\/me\/password$/, 'Parolni o‘zgartirdi'],
   [/^\/sessions\/end$/, 'Seansni tugatdi'], [/^\/users\/[^/]+$/, 'Foydalanuvchini o‘zgartirdi'], [/^\/assets$/, 'Aktivni saqladi'], [/^\/accounts$/, 'Hisob ochdi'], [/^\/accounts\/[^/]+$/, 'Hisob sozlamasini o‘zgartirdi'],
   [/^\/tx$/, 'Tranzaksiya kiritdi'], [/^\/tx\/[^/]+\/void$/, 'Tranzaksiyani bekor qildi'], [/^\/tx\/[^/]+\/edit$/, 'Tranzaksiyani tahrirladi'], [/^\/transfers$/, 'Ichki o‘tkazma bajardi'],
   [/^\/wd$/, 'Yechish so‘rovi yubordi'], [/^\/wd\/[^/]+$/, 'Yechish so‘rovini ko‘rib chiqdi'], [/^\/dep$/, 'Depozit so‘rovi yaratdi'], [/^\/dep\/[^/]+\/check$/, 'Karta to‘lovi holatini tekshirdi'], [/^\/dep\/[^/]+\/received$/, 'Karta to‘lovi bank hisobiga tushganini tasdiqladi'], [/^\/dep\/[^/]+\/(paid|cancel)$/, 'Depozit so‘rovini yangiladi'], [/^\/dep\/[^/]+$/, 'Depozit so‘rovini ko‘rib chiqdi'],
@@ -152,7 +153,7 @@ app.get('/api/consents', A, wrap((req, res) => {
 }));
 
 /* ---------------- Hisobotlar (PDF) ---------------- */
-const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash, status: r.status || 'Imzolangan', legacy: !r.status, signedBy: r.signed ? r.signed.by : '', signedAt: r.signed ? r.signed.t : 0, editedBy: r.edited ? r.edited.by : '', editedAt: r.edited ? r.edited.t : 0, pdfAt: r.pdfAt || 0, drive: r.drive ? r.drive.link : '' });
+const repPub = r => ({ id: r.id, scope: r.scope, kind: r.kind, ref: r.ref, accId: r.accId, name: r.name, title: r.title, size: r.size, t: r.t, ver: r.ver, hash: r.hash, status: r.status || 'Imzolangan', legacy: !r.status, signedBy: r.signed ? r.signed.by : '', gdoc: r.gdoc ? { link: r.gdoc.link, t: r.gdoc.t, pulled: r.gdoc.pulled || 0 } : undefined, signedAt: r.signed ? r.signed.t : 0, editedBy: r.edited ? r.edited.by : '', editedAt: r.edited ? r.edited.t : 0, pdfAt: r.pdfAt || 0, drive: r.drive ? r.drive.link : '' });
 const myAccIds = u => db.all('accounts').filter(a => a.uid === u.id).map(a => a.id);
 app.get('/api/reports', ANY, wrap((req, res) => { res.json({ list: reports.listFor(req.user, myAccIds(req.user)).map(repPub).slice(0, 1000), conf: req.user.role === 'admin' ? reports.conf(settings()) : undefined }); }));
 app.get('/api/reports/:id/pdf', ANY, wrap((req, res) => {
@@ -185,7 +186,10 @@ app.post('/api/reports/:id/sign', A, wrap(async (req, res) => {
   if (rec.scope === 'client' && rec.uid) db.put('alog', { id: 'G' + (100000 + db.seq('alog')), uid: rec.uid, alert: 'rep', aid: '', sym: '', tf: '', t: now(), price: null, name: 'Hisobot', text: 'Yangi hisobot tayyor va imzolangan: ' + rec.title + '. Hisobotlar sahifasidan PDF ni oching.', signal: '' });
   res.json({ ok: true, rec: repPub(rec) });
 }));
-app.delete('/api/reports/:id', A, wrap((req, res) => { const r = reports.removeDraft(req.params.id); req.ad = 'Qoralama o‘chirildi: ' + r.id + ' · ' + r.title; res.json({ ok: true }); }));
+app.delete('/api/reports/:id', A, wrap(async (req, res) => { const x = await reports.removeAny(req.params.id), r = x.rec; req.ad = (r.status === 'Qoralama' ? 'Qoralama' : 'Imzolangan hisobot') + ' o‘chirildi: ' + r.id + ' · ' + r.title + (x.warn.length ? ' (' + x.warn.join('; ') + ')' : ''); res.json({ ok: true, warn: x.warn }); }));
+app.post('/api/reports/:id/gdoc', A, wrap(async (req, res) => { const rec = await reports.gdocStart(req.params.id); req.ad = 'Hisobot Google Docs’da tahrirga ochildi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
+app.post('/api/reports/:id/gdoc/pull', A, wrap(async (req, res) => { const rec = await reports.gdocPull(req.params.id); req.ad = 'Google Docs’dan PDF olindi: ' + rec.id; res.json({ ok: true, rec: repPub(rec) }); }));
+app.delete('/api/reports/:id/gdoc', A, wrap(async (req, res) => { const rec = await reports.gdocDrop(req.params.id); req.ad = 'Google Docs bilan tahrirlash bekor qilindi: ' + req.params.id; res.json({ ok: true, rec: rec ? repPub(rec) : null }); }));
 /* Google Drive: admin o'z Google hisobini ulaydi; imzolangan PDF Drive'ga saqlanadi */
 app.get('/api/google/status', A, wrap((req, res) => res.json(Object.assign(google.status(), { redirect: bankpay.publicUrl(req) + '/api/google/callback', origin: bankpay.publicUrl(req) }))));
 app.get('/api/google/connect', A, wrap((req, res) => { try { res.redirect(google.authUrl(bankpay.publicUrl(req) + '/api/google/callback', req.user.id)); } catch (e) { res.redirect('/#/hujjat?google=xato&m=' + encodeURIComponent(e.message)); } }));
@@ -717,7 +721,7 @@ const simOn = () => settings().sim !== false;
 function simFill(o, by, auto) {
   const x = loadS().assets.filter(a => a.id === o.aid)[0], price = o.ot === 'MARKET' && x && x.price > 0 ? x.price : o.price;
   const r = doSend(o, by, auto, price);
-  if (r === 'ok') { const c = db.get('orders', o.id); c.sim = true; c.fill.sim = true; c.fill.manual = false; db.put('orders', c); }
+  if (r === 'ok') { const c = db.get('orders', o.id); c.sim = true; c.fill.sim = true; c.fill.manual = false; db.put('orders', c); tradedoc.schedule(o.id, loadS, settings); }
   return r;
 }
 /* Signal bosqichidagi orderni birjaga joylash (Signal -> Order) */
@@ -750,7 +754,7 @@ function finalizeOrder(id, fill) {
     });
     rows.forEach(r => writeTx(S, r, 'Birja API', r.chan, blk, { skipBalance: true }));
     Object.assign(cur, { stage: 'Yakunlangan', status: 'Bajarilgan', by: 'Birja API', fin: t, blk, xerr: null, xf: { filled: fill.qty, avg: fill.price, at: t }, fill: { qty: fill.qty, price: fill.price, fee: fill.fee, feeAsset: fill.feeAsset, partial: !!fill.partial, at: t } });
-    db.put('orders', cur); return cur;
+    db.put('orders', cur); tradedoc.schedule(cur.id, loadS, settings); return cur;
   });
 }
 /* Order bosqichidagi orderlar holatini birjadan so'rash */
@@ -782,7 +786,7 @@ function receiveSignal(x, side, price, srcName) {
   if (o.pr.state === 'none') { o.status = 'Rad etilgan'; o.stage = 'Bekor'; o.by = 'Tizim'; o.fin = now(); db.put('orders', o); return { s, o, msg: 'Hech bir hisob uchun ruxsat yo‘q, order rad etildi.' }; }
   db.put('orders', o);
   /* simulyatsiya: order darhol va avtomatik bajariladi (haqiqiy bozorga chiqmaydi, API kalit kerak emas) */
-  if (simOn() && o.ex !== 'Mock' && o.pr.state === 'fill') {
+  if (simOn() && o.ex !== 'Mock' && o.pr.state === 'fill' && settings().autoRel) {
     try { simFill(o, 'Tizim', true); return { s, o, msg: 'Signal saqlandi va simulyatsiyada avtomatik bajarildi.' }; }
     catch (e) { const c = db.get('orders', o.id); if (c && Core.stageOf(c) === 'Signal') { c.xerr = e.message.slice(0, 200); db.put('orders', c); } }
   }
@@ -819,7 +823,33 @@ app.post('/api/orders/:id/send', A, wrap(async (req, res) => {
   /* API'siz birja: bajarilgan narxni qo'lda kiritish */
   const r = doSend(o, 'Admin', false, +(req.body || {}).price);
   if (r === 'wait') throw bad('Umumiy hajm minimal summadan kam: bozorga yuborib bo‘lmaydi.');
+  if (r === 'ok') tradedoc.schedule(o.id, loadS, settings);
   res.json({ ok: true, result: r });
+}));
+/* Bitim hujjatlari: avtomatik yaratilgan tasdiqnoma (tahrirlanmaydi) va qo'lda yuklangan tasdiqlovchi PDF */
+function sendPdf(res, file, name, dl) { if (!require('fs').existsSync(file)) throw bad('Fayl topilmadi.', 404); res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', (dl ? 'attachment' : 'inline') + '; filename="' + name + '"'); res.setHeader('Cache-Control', 'private, no-store'); require('fs').createReadStream(file).pipe(res); }
+app.get('/api/orders/:id/pdf', AO, wrap((req, res) => {
+  const o = db.get('orders', req.params.id); if (!o) throw bad('Order topilmadi.', 404); const k = req.query.k === 'proof' ? 'proof' : 'doc';
+  if (!o[k]) throw bad(k === 'proof' ? 'Tasdiqlovchi fayl yuklanmagan.' : 'Bitim hujjati hali tayyor emas.', 404);
+  sendPdf(res, tradedoc.fileOf(o, k), (k === 'proof' ? 'tasdiq-' : 'bitim-') + o.id + '.pdf', !!req.query.dl);
+}));
+app.post('/api/orders/:id/regen-doc', A, wrap(async (req, res) => {
+  const o = db.get('orders', req.params.id); if (!o || o.stage !== 'Yakunlangan') throw bad('Faqat yakunlangan order uchun hujjat yaratiladi.', 409);
+  await tradedoc.generate(o.id, loadS(), settings()); const c = db.get('orders', o.id); delete c.docErr; db.put('orders', c); req.ad = 'Bitim hujjati yaratildi: ' + o.id; res.json({ ok: true, doc: !!c.doc });
+}));
+app.post('/api/orders/:id/proof', AO, express.raw({ type: () => true, limit: 12 * 1024 * 1024 }), wrap((req, res) => {
+  const o = db.get('orders', req.params.id); if (!o || o.stage !== 'Yakunlangan') throw bad('Tasdiqlovchi faylni faqat yakunlangan orderga biriktirish mumkin.', 409);
+  o.proof = tradedoc.saveProof('ord', o.id, req.body, decodeURIComponent(String(req.headers['x-filename'] || 'tasdiq.pdf')), req.user.name || req.user.email); db.put('orders', o); req.ad = 'Bitim tasdiqlovchi PDF yuklandi: ' + o.id; res.json({ ok: true, proof: { name: o.proof.name, size: o.proof.size, t: o.proof.t } });
+}));
+app.post('/api/amal/:blk/proof', AO, express.raw({ type: () => true, limit: 12 * 1024 * 1024 }), wrap((req, res) => {
+  const rows = db.all('tx').filter(t => t.blk === req.params.blk); if (!rows.length) throw bad('Amal topilmadi.', 404);
+  const pr = tradedoc.saveProof('tx', 'blk-' + req.params.blk, req.body, decodeURIComponent(String(req.headers['x-filename'] || 'tasdiq.pdf')), req.user.name || req.user.email);
+  rows.forEach(t => { t.proof = pr; db.put('tx', t); }); req.ad = 'Amal tasdiqlovchi PDF yuklandi: ' + req.params.blk; res.json({ ok: true });
+}));
+app.get('/api/tx/:id/proof', AO, wrap((req, res) => { const t = db.get('tx', req.params.id); if (!t || !t.proof) throw bad('Tasdiqlovchi fayl yuklanmagan.', 404); sendPdf(res, require('path').join(tradedoc.dir(), t.proof.file), 'tasdiq-' + t.id + '.pdf', !!req.query.dl); }));
+app.post('/api/tx/:id/proof', AO, express.raw({ type: () => true, limit: 12 * 1024 * 1024 }), wrap((req, res) => {
+  const t = db.get('tx', req.params.id); if (!t) throw bad('Tranzaksiya topilmadi.', 404);
+  t.proof = tradedoc.saveProof('tx', t.id, req.body, decodeURIComponent(String(req.headers['x-filename'] || 'tasdiq.pdf')), req.user.name || req.user.email); db.put('tx', t); req.ad = 'Amal tasdiqlovchi PDF yuklandi: ' + t.id; res.json({ ok: true, proof: { name: t.proof.name, size: t.proof.size, t: t.proof.t } });
 }));
 app.post('/api/orders/:id/cancel', A, wrap((req, res) => {
   const o = db.get('orders', req.params.id); if (!o || Core.stageOf(o) !== 'Signal' || sending.has(o.id)) throw bad('Faqat Signal bosqichidagi orderni bekor qilish mumkin.', 404);

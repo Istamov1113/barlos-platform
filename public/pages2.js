@@ -171,6 +171,17 @@
      Bosqichlar: Signal (hisoblangan, admin o'zgartiradi) -> Order (birjaga joylangan, faqat API kuzatadi) -> Yakunlangan (API tasdiqlagan) */
   var STAGE_CLS = { Signal: 'p-w', Order: 'p-b', Yakunlangan: 'p-sb', Bekor: 'p-h' };
   function stagePill(o) { var g = Core.stageOf(o); return '<span class="pill ' + STAGE_CLS[g] + '">' + esc(g === 'Bekor' ? o.status : g) + '</span>'; }
+  /* yakunlangan order: avtomatik bitim PDF si, Drive havolasi, qo'lda yuklangan tasdiqlovchi fayl */
+  function docIcons(o) {
+    if (Core.stageOf(o) !== 'Yakunlangan' || !B.ria) return ''; var v = '';
+    if (o.doc) v += B.ria('pdf', 'Bitim tasdiqnomasi (PDF, QR bilan)', '/api/orders/' + o.id + '/pdf') + (o.doc.drive ? B.ria('drive', 'Google Drive’da ochish', o.doc.drive) : '');
+    else if (B.isAdmin()) v += B.rib('ref', o.docErr ? 'PDF yaratilmadi — qayta urinish' : 'Bitim PDF si tayyorlanmoqda — yangilash', 'data-act="orddoc" data-v="' + o.id + '"', o.docErr ? 'bad' : '');
+    if (o.proof) v += B.ria('doc', 'Yuklangan tasdiqlovchi fayl: ' + o.proof.name, '/api/orders/' + o.id + '/pdf?k=proof');
+    v += B.rib('up', o.proof ? 'Tasdiqlovchi faylni almashtirish (PDF)' : 'Tasdiqlovchi fayl yuklash (PDF)', 'data-act="ordproof" data-v="' + o.id + '"');
+    return ' <span class="ibs" style="display:inline-flex;vertical-align:middle">' + v + '</span>';
+  }
+  B.acts.orddoc = function (el) { return B.run(B.api('POST', '/api/orders/' + el.getAttribute('data-v') + '/regen-doc', {}), 'Bitim PDF si tayyor'); };
+  B.acts.ordproof = function (el) { var id = el.getAttribute('data-v'); B.pickPdf(function (f) { B.upPdf('/api/orders/' + id + '/proof', f).then(function () { B.toast('Tasdiqlovchi fayl yuklandi'); B.rerender(); }).catch(function (e) { B.toast(e.message); }); }); return false; };
   function simOn() { return D().settings.sim !== false; }
   function exApi(ex) { return (D().exch || []).filter(function (e) { return e.id === ex; })[0]; }
   B.acts.trtab = function (el) { ST.trTab = el.getAttribute('data-v'); };
@@ -232,7 +243,7 @@
     return h + '</div></td></tr>';
   }
   function exchBar() {
-    if (simOn()) return '<div class="row" style="gap:12px;flex-wrap:wrap"><span class="pill p-b">Simulyatsiya rejimi</span><span class="muted mini">Orderlar haqiqiy bozorga chiqmaydi va API kalit kerak emas: signal kelishi bilan avtomatik bajariladi.</span></div>';
+    if (simOn()) return '<div class="row" style="gap:12px;flex-wrap:wrap"><span class="pill p-b">Simulyatsiya rejimi</span><span class="muted mini">Orderlar haqiqiy bozorga chiqmaydi va API kalit kerak emas: «Avtomatik bozorga chiqarish» yoqilsa signal avtomatik bajariladi, o‘chiq bo‘lsa Orderlar bo‘limida kutadi.</span></div>';
     var ex = D().exch || []; if (!ex.length) return '';
     return '<div class="row" style="gap:12px;flex-wrap:wrap"><b>Birjalar (API):</b>' + ex.map(function (e) { return '<span class="pill ' + (e.ready ? 'p-b' : 'p-h') + '" title="' + (e.ready ? 'Kalit kiritilgan' : '.env faylida kerak: ' + esc(e.need)) + '">' + esc(e.id) + ': ' + (e.ready ? 'ulangan' : 'kalit yo‘q') + '</span>' + (e.ready ? ' <button class="btn ghost small" data-act="exchtest" data-v="' + e.id + '">Tekshirish</button>' : ''); }).join(' ') + '</div>';
   }
@@ -240,7 +251,7 @@
     if (!B.isAdmin()) return '<div class="stack">' + B.depSignals() + '</div>';
     var d = D(), st = d.settings, am = Core.assetMap(B.S()), tab = ST.trTab || 'ord';
     var h = '<div class="stack"><section class="card stack"><div class="row sb"><h2>Signal qabul qilish</h2><label class="switch"><input type="checkbox" ' + (st.autoRel ? 'checked ' : '') + 'data-act="autorel"> Avtomatik bozorga chiqarish</label></div>' +
-      (simOn() ? '<p class="sub">Simulyatsiya: <b>Signal</b> kelishi bilan order <b>darhol va avtomatik bajariladi</b> (limit — o‘z narxida, bozor narxida — joriy narxda). Bitim mijozlar hisobiga taqsimlanadi. Haqiqiy bozorga hech narsa yuborilmaydi.</p>' : '<p class="sub">Tartib: <b>Signal</b> keladi va hisob-kitob avtomatik tayyorlanadi (admin birja, narx, hajmni o‘zgartira oladi) → <b>Bozorga yuborish</b> bosilgach <b>Order</b> birjaga joylanadi (o‘zgartirib bo‘lmaydi, API kuzatadi) → birja bajarganini tasdiqlagach <b>Yakunlangan</b>: bitim mijozlar hisobiga haqiqiy narx va hajm bo‘yicha taqsimlanadi.</p>') + exchBar();
+      (simOn() ? '<p class="sub">Simulyatsiya: <b>«Avtomatik bozorga chiqarish» yoqilgan bo‘lsa</b> signal darhol <b>Yakunlangan</b>ga o‘tadi; <b>o‘chiq bo‘lsa</b> order <b>Orderlar</b> bo‘limida kutadi — tuzatib, «Bozorga yuborish» ni bosasiz. Haqiqiy bozorga hech narsa yuborilmaydi (limit — o‘z narxida, bozor narxida — joriy narxda).</p>' : '<p class="sub">Tartib: <b>Signal</b> keladi va hisob-kitob avtomatik tayyorlanadi (admin birja, narx, hajmni o‘zgartira oladi) → <b>Bozorga yuborish</b> bosilgach <b>Order</b> birjaga joylanadi (o‘zgartirib bo‘lmaydi, API kuzatadi) → birja bajarganini tasdiqlagach <b>Yakunlangan</b>: bitim mijozlar hisobiga haqiqiy narx va hajm bo‘yicha taqsimlanadi.</p>') + exchBar();
     var tr = d.assets.filter(function (a) { return !a.archived && Core.tradable(a); });
     if (tr.length) h += '<form data-form="signal" class="row" style="align-items:end"><b>Qo‘lda signal:</b>' + sel('sg_aid', tr.map(function (a) { return [a.id, a.sym]; }), tr[0].id) + sel('sg_side', [['BUY', 'BUY'], ['SELL', 'SELL']], 'BUY') + '<input type="number" step="any" min="0" placeholder="Narx (bo‘sh = joriy)"' + bind('sg_price') + '><button class="btn small" type="submit">Yuborish</button></form>';
     h += '</section>';
@@ -266,7 +277,7 @@
           var x = am[o.aid]; if (!x) return; var open = !!ST.open['ord' + o.id], g = Core.stageOf(o), f = o.fill || { qty: o.pr.ord || o.pr.tot, price: o.price }, xf = o.xf || {};
           var prog = g === 'Order' ? '<div class="muted mini">' + (xf.filled ? 'bajarildi ' + B.qtyStr(x, xf.filled) + ' / ' + B.qtyStr(x, o.xqty || o.pr.ord) : 'birjada kutilmoqda') + '</div>' : '';
           h += '<tr class="rowlink" data-act="tog" data-v="ord' + o.id + '"><td>' + B.CHEV.replace('class="chev"', 'class="chev" style="transform:rotate(' + (open ? 180 : 0) + 'deg)"') + '</td><td class="mono">' + o.id + '<div class="muted mini">' + o.sid + '</div></td><td class="nowrap">' + fdt(isO ? o.t : (o.fin || o.t)) + '</td><td><div class="asset-cell">' + B.logo(x, 24) + '<b>' + esc(o.sym) + '</b></div></td><td><span class="pill ' + (o.side === 'BUY' ? 'p-b' : 'p-s') + '">' + o.side + '</span></td><td class="n">' + nf(isO ? o.price : f.price) + (isO && o.ot === 'MARKET' ? '<div class="muted mini">bozor narxida</div>' : '') + '</td><td class="n">' + B.qtyStr(x, isO ? (o.pr.ord || o.pr.tot) : f.qty) + '</td><td>' + esc(o.ex || '—') + (o.sim ? '<div class="muted mini">simulyatsiya</div>' : (exApi(o.ex) || !isO ? '' : '<div class="muted mini">API yo‘q</div>')) + '</td><td>' + stagePill(o) + prog + (o.xerr ? '<div class="bad mini" title="' + esc(o.xerr) + '">Birja xatosi</div>' : '') + (o.by && !isO ? '<div class="muted mini">' + esc(o.by) + '</div>' : '') + '</td><td class="act">' +
-            (g === 'Signal' ? '<button class="btn small" data-act="sendord" data-v="' + o.id + '">Bozorga yuborish</button> <button class="btn ghost small" data-act="cancelord" data-v="' + o.id + '">Bekor qilish</button>' : g === 'Order' ? '<span class="lock">Birjada</span>' : (o.blk ? '<span class="mono mini">' + o.blk + '</span>' : '')) + '</td></tr>';
+            (g === 'Signal' ? '<button class="btn small" data-act="sendord" data-v="' + o.id + '">Bozorga yuborish</button> <button class="btn ghost small" data-act="cancelord" data-v="' + o.id + '">Bekor qilish</button>' : g === 'Order' ? '<span class="lock">Birjada</span>' : (o.blk ? '<span class="mono mini">' + o.blk + '</span>' : '') + docIcons(o)) + '</td></tr>';
           if (open) h += ordDetail(o, x, !isO);
         });
         h += '</tbody></table></div>';
@@ -614,10 +625,11 @@
       var pdf = '/api/reports/' + r.id + '/pdf', v = B.ria('eye', 'Ko‘rish', pdf) + B.ria('dl', 'Yuklab olish', pdf + '?dl=1', true);
       if (adm && r.status === 'Qoralama') {
         var ready = !!r.pdfAt;            /* PDF tayyor bo'lgandan keyingina imzolash chiqadi */
-        v = B.rib('edit', 'Tahrirlash', 'data-act="repedit" data-v="' + r.id + '"', ready ? '' : 'pri') + (ready ? B.rib('eye', 'PDF ni ko‘rish', 'data-act="repview" data-v="' + r.id + '"') + B.rib('sign', 'Imzolash', 'data-act="repview" data-v="' + r.id + '"', 'pri') : '');
+        v = B.rib('edit', 'Ochish: tahrirlash, PDF va imzolash', 'data-act="repedit" data-v="' + r.id + '"', ready ? '' : 'pri') + (ready ? B.rib('sign', 'Imzolash', 'data-act="repview" data-v="' + r.id + '"', 'pri') : '');
       } else if (adm && r.status === 'Imzolangan' && r.drive) v += B.ria('drive', 'Google Drive’da ochish', r.drive);
       if (adm && r.status === 'Imzolangan' && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += B.rib('ref', 'Yangi versiya (qoralama)', 'data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '"');
       else if (adm && r.legacy && r.scope !== 'accounting' && r.kind !== 'buxgalteriya') v += B.rib('ref', 'Qayta tayyorlash', 'data-act="repregen" data-k="' + r.kind + '" data-r="' + esc(r.ref) + '" data-a="' + esc(r.accId || '') + '"');
+      if (adm) v += B.rib('trash', r.status === 'Qoralama' ? 'O‘chirish' : 'O‘chirish (Drive’dagi nusxasi ham o‘chadi)', 'data-act="repdel" data-v="' + r.id + '" data-s="' + (r.status === 'Qoralama' ? '' : '1') + '"', 'bad');
       return '<span class="ibs">' + v + '</span>';
     }
     return chips + '<div class="tw"><table style="min-width:640px"><thead><tr><th>Hujjat</th>' + (showWho ? '<th>Mijoz</th>' : '') + '<th>Bosqich</th><th>Sana</th><th class="n">Hajmi</th><th></th></tr></thead><tbody>' + list.map(function (r) {

@@ -24,11 +24,18 @@ const status = () => ({ on: ready(), configured: mockOn() || configured(), mock:
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ---------- soxta Google (faqat sinov uchun) ---------- */
-const mk = { files: new Map(), n: 0 };
+const mk = { files: new Map(), docs: new Map(), n: 0 };
 const mock = {
   async newId() { return 'MOCKPDF' + (++mk.n); },
   async uploadPdf(name, buf, id) { mk.files.set(id, { name, buf }); return { id, link: 'https://drive.google.com/file/d/' + id + '/view' }; },
-  file: id => (mk.files.get(id) || {}).buf
+  file: id => (mk.files.get(id) || {}).buf,
+  async createDoc(name, html) { const id = 'MOCKDOC' + (++mk.n); mk.docs.set(id, { name, html }); return { id, link: 'https://docs.google.com/document/d/' + id + '/edit' }; },
+  async exportPdf(id) {
+    const d = mk.docs.get(id); if (!d) throw bad('Google Docs hujjati topilmadi (o‘chirilgan bo‘lishi mumkin).', 404);
+    const PDFDocument = require('pdfkit'), doc = new PDFDocument({ size: 'A4', margin: 72 }), chunks = []; doc.on('data', c => chunks.push(c));
+    const done = new Promise(r => doc.on('end', r)); doc.fontSize(11).text(d.html.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').slice(0, 3000)); doc.end(); await done; return Buffer.concat(chunks);
+  },
+  async deleteFile(id) { mk.files.delete(id); mk.docs.delete(id); }
 };
 
 /* ---------- haqiqiy Google ---------- */
@@ -67,6 +74,16 @@ const real = {
     return { id: j.id, link: 'https://drive.google.com/file/d/' + j.id + '/view' };
   }
 };
+real.createDoc = async function (name, html) {
+  const f = await folder(), m = multipart({ name, mimeType: 'application/vnd.google-apps.document', parents: [f] }, 'text/html', Buffer.from(html, 'utf8'));
+  const j = await (await gfetch(U.up() + '/files?uploadType=multipart&fields=id', { method: 'POST', headers: Object.assign({ 'Content-Type': m.ct }, await auth()), body: m.body })).json();
+  return { id: j.id, link: 'https://docs.google.com/document/d/' + j.id + '/edit' };
+};
+real.exportPdf = async function (id) { const r = await gfetch(U.drive() + '/files/' + id + '/export?mimeType=application%2Fpdf', { headers: await auth() }); return Buffer.from(await r.arrayBuffer()); };
+real.deleteFile = async function (id) {
+  let r; try { r = await fetch(U.drive() + '/files/' + id, { method: 'DELETE', headers: await auth() }); } catch (e) { throw bad('Google bilan aloqa yo‘q: ' + e.message, 502); }
+  if (!r.ok && r.status !== 404) throw bad('Google faylni o‘chirmadi (' + r.status + ').', 502);
+};
 const api = () => { if (!ready()) throw bad('Google ulanmagan. Hisobotlar sahifasida «Google’ni ulash» ni bosing.', 409); return mockOn() ? mock : real; };
 
 /* ---------- OAuth: "Google'ni ulash" ---------- */
@@ -88,5 +105,6 @@ function disconnect() { db.del('gcfg', 'main'); tokC = { t: '', exp: 0 }; }
 
 module.exports = {
   status, ready, authUrl, callback, disconnect, saveCred, forgetCred() { db.del('gcfg', 'cred'); },
-  newId: async () => api().newId(), uploadPdf: async (name, buf, id) => api().uploadPdf(name, buf, id), mockFile: id => mock.file(id)
+  createDoc: async (n, h) => api().createDoc(n, h), exportPdf: async id => api().exportPdf(id), deleteFile: async id => api().deleteFile(id),
+  newId: async () => api().newId(), uploadPdf: async (name, buf, id) => api().uploadPdf(name, buf, id), mockFile: id => mock.file(id), mockDoc: id => mk.docs.get(id)
 };
