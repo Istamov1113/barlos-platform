@@ -31,6 +31,17 @@
     rsi: { name: 'RSI', def: { len: 14, ob: 70, os: 30, src: 'close' }, inputs: [['len', 'Uzunlik', 'n'], ['ob', 'Yuqori chiziq', 'n'], ['os', 'Quyi chiziq', 'n'], ['src', 'Manba', 's']], lines: [{ k: 'l', label: 'RSI', c: '#7e57c2', w: 1.5 }, LEVEL('hi', 'Yuqori chiziq'), LEVEL('mid', 'O‘rta (50)', '#4a4e5a'), LEVEL('lo', 'Quyi chiziq')] },
     macd: { name: 'MACD', def: { fast: 12, slow: 26, sig: 9, src: 'close' }, inputs: [['fast', 'Tez uzunlik', 'n'], ['slow', 'Sekin uzunlik', 'n'], ['sig', 'Signal uzunligi', 'n'], ['src', 'Manba', 's']], lines: [{ k: 'hist', label: 'Gistogramma', c: '#26a69a', w: 1 }, { k: 'macd', label: 'MACD', c: '#2962ff', w: 1.5 }, { k: 'signal', label: 'Signal', c: '#ff6d00', w: 1.5 }] },
     stochrsi: { name: 'Stoch RSI', def: { rl: 14, sl: 14, k: 3, d: 3, src: 'close' }, inputs: [['rl', 'RSI uzunligi', 'n'], ['sl', 'Stoch uzunligi', 'n'], ['k', 'K silliqlash', 'n'], ['d', 'D silliqlash', 'n'], ['src', 'Manba', 's']], lines: [{ k: 'k', label: '%K', c: '#2962ff', w: 1.5 }, { k: 'd', label: '%D', c: '#ff6d00', w: 1.5 }, LEVEL('hi', 'Yuqori (80)'), LEVEL('lo', 'Quyi (20)')] },
+    vwap: { name: 'VWAP', def: {}, inputs: [], lines: [{ k: 'l', label: 'VWAP', c: '#e91e63', w: 1.5 }] },
+    atr: { name: 'ATR', def: { len: 14 }, inputs: [['len', 'Uzunlik', 'n']], lines: [{ k: 'l', label: 'ATR', c: '#ff7043', w: 1.5 }] },
+    stoch: { name: 'Stochastic', def: { k: 14, sm: 1, d: 3 }, inputs: [['k', '%K uzunligi', 'n'], ['sm', 'K silliqlash', 'n'], ['d', '%D silliqlash', 'n']], lines: [{ k: 'k', label: '%K', c: '#2962ff', w: 1.5 }, { k: 'd', label: '%D', c: '#ff6d00', w: 1.5 }, LEVEL('hi', 'Yuqori (80)'), LEVEL('lo', 'Quyi (20)')] },
+    cci: { name: 'CCI', def: { len: 20 }, inputs: [['len', 'Uzunlik', 'n']], lines: [{ k: 'l', label: 'CCI', c: '#26c6da', w: 1.5 }, LEVEL('hi', 'Yuqori (+100)'), LEVEL('lo', 'Quyi (−100)')] },
+    adx: { name: 'ADX / DI', def: { len: 14, sm: 14 }, inputs: [['len', 'DI uzunligi', 'n'], ['sm', 'ADX silliqlash', 'n']], lines: [{ k: 'adx', label: 'ADX', c: '#f23645', w: 1.8 }, { k: 'pdi', label: '+DI', c: '#26a69a', w: 1 }, { k: 'mdi', label: '−DI', c: '#ef5350', w: 1 }, LEVEL('mid', 'Kuchli trend (25)', '#4a4e5a')] },
+    obv: { name: 'OBV', def: {}, inputs: [], lines: [{ k: 'l', label: 'OBV', c: '#8bc34a', w: 1.5 }] },
+    willr: { name: 'Williams %R', def: { len: 14 }, inputs: [['len', 'Uzunlik', 'n']], lines: [{ k: 'l', label: '%R', c: '#ab47bc', w: 1.5 }, LEVEL('hi', 'Yuqori (−20)'), LEVEL('lo', 'Quyi (−80)')] },
+    mom: { name: 'Momentum', def: { len: 10, src: 'close' }, inputs: [['len', 'Uzunlik', 'n'], ['src', 'Manba', 's']], lines: [{ k: 'l', label: 'MOM', c: '#29b6f6', w: 1.5 }, LEVEL('mid', 'Nol', '#4a4e5a')] },
+    donch: { name: 'Donchian Channels', def: { len: 20 }, inputs: [['len', 'Uzunlik', 'n']], lines: [{ k: 'upper', label: 'Yuqori', c: '#2962ff', w: 1 }, { k: 'basis', label: 'O‘rta', c: '#ff6d00', w: 1 }, { k: 'lower', label: 'Quyi', c: '#2962ff', w: 1 }, { k: 'fill', label: 'Fon', c: '#2962ff', a: 0.07, fill: true }] },
+    keltner: { name: 'Keltner Channels', def: { len: 20, mult: 2, atr: 10 }, inputs: [['len', 'EMA uzunligi', 'n'], ['mult', 'Ko‘paytirgich', 'n'], ['atr', 'ATR uzunligi', 'n']], lines: [{ k: 'upper', label: 'Yuqori', c: '#26a69a', w: 1 }, { k: 'basis', label: 'O‘rta', c: '#ff6d00', w: 1 }, { k: 'lower', label: 'Quyi', c: '#ef5350', w: 1 }, { k: 'fill', label: 'Fon', c: '#9c27b0', a: 0.07, fill: true }] },
+    supertrend: { name: 'Supertrend', def: { len: 10, mult: 3 }, inputs: [['len', 'ATR uzunligi', 'n'], ['mult', 'Ko‘paytirgich', 'n']], lines: [{ k: 'up', label: 'O‘sish', c: '#26a69a', w: 2 }, { k: 'dn', label: 'Tushish', c: '#ef5350', w: 2 }] },
     vol: { name: 'Hajm (Volume)', def: {}, inputs: [], lines: [{ k: 'up', label: 'O‘suvchi', c: '#26a69a', w: 1 }, { k: 'dn', label: 'Tushuvchi', c: '#ef5350', w: 1 }], single: true },
     algobb: { name: 'BB (AlgoAlpha copy)', admin: true, single: true, def: { len: 20, e1: 14, e2: 20, e3: 50, e4: 200, fill: true }, inputs: [['len', 'BB uzunligi', 'n'], ['e1', 'EMA 1', 'n'], ['e2', 'EMA 2', 'n'], ['e3', 'EMA 3', 'n'], ['e4', 'EMA 4', 'n'], ['fill', 'EMA to‘ldirish', 'b']],
       lines: [{ k: 'u3', label: 'Yuqori chiziq (3σ)', c: '#ff0000', w: 1 }, { k: 'l3', label: 'Quyi chiziq (3σ)', c: '#ffeb3b', w: 1 }, { k: 'bull', label: 'EMA 1/2 (o‘sish)', c: '#26a69a', w: 2 }, { k: 'bear', label: 'EMA 1/2 (tushish)', c: '#ef5350', w: 2 }, { k: 'e3', label: 'EMA 3', c: '#ffeb3b', w: 1.2 }, { k: 'e4', label: 'EMA 4', c: '#4caf50', w: 1.2 },
@@ -38,12 +49,13 @@
     custom: { name: 'Custom (JS)', admin: true, def: { code: '' }, inputs: [], lines: [], custom: true }
   };
   var CUSTOM_TPL = '// c.time, c.open, c.high, c.low, c.close, c.volume (massivlar). H: sma, ema, rsi, stdev, bb, macd, stochrsi, srcArr\n// Qaytaring: [{ name, color, width, pane: 0 (chart ustida) yoki 1 (alohida panel), data: [..] }]\nvar f = H.ema(c.close, 9), s = H.ema(c.close, 21);\nreturn [\n  { name: \'EMA 9\', color: \'#00e5ff\', width: 2, pane: 0, data: f },\n  { name: \'EMA 21\', color: \'#ff4081\', width: 2, pane: 0, data: s }\n];';
-  var COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#e0e0e0'];
+  var COLORS = ['#2962ff', '#f23645', '#089981', '#ff9800', '#9c27b0', '#e0e0e0', '#00bcd4', '#ffeb3b', '#e91e63', '#8bc34a', '#795548', '#607d8b'];
   var TOOLS = [['cursor', 'Kursor', '<path d="M5 3l14 7-6 2-2 6z"/>'], ['trend', 'Trend chizig‘i', '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="5" r="1.6"/>'],
     ['ray', 'Nur', '<path d="M4 17L21 6"/><circle cx="4" cy="17" r="1.6"/><path d="M17 5l4 1-2 3"/>'], ['hline', 'Gorizontal chiziq', '<path d="M3 12h18"/><circle cx="12" cy="12" r="1.6"/>'],
     ['vline', 'Vertikal chiziq', '<path d="M12 3v18"/><circle cx="12" cy="12" r="1.6"/>'], ['rect', 'To‘rtburchak', '<rect x="5" y="7" width="14" height="10" rx="1"/>'],
-    ['fib', 'Fibonachchi', '<path d="M3 5h18M3 10h18M3 15h18M3 20h18"/>'], ['text', 'Matn', '<path d="M6 6h12M12 6v13M9 19h6"/>']];
-  var NPTS = { trend: 2, ray: 2, hline: 1, vline: 1, rect: 2, fib: 2, text: 1 };
+    ['fib', 'Fibonachchi', '<path d="M3 5h18M3 10h18M3 15h18M3 20h18"/>'], ['chan', 'Parallel kanal', '<path d="M3 15L18 6M6 20l15-9"/>'], ['hray', 'Gorizontal nur', '<path d="M5 12h16"/><circle cx="5" cy="12" r="1.6"/>'], ['arrow', 'Strelka', '<path d="M4 20L19 5M11 5h8v8"/>'],
+    ['measure', 'O‘lchash (narx, %, shamlar)', '<rect x="4" y="6" width="16" height="12" rx="1" stroke-dasharray="3 2"/><path d="M12 9v6M10 11l2-2 2 2"/>'], ['ellipse', 'Ellips', '<ellipse cx="12" cy="12" rx="8" ry="5.5"/>'], ['text', 'Matn', '<path d="M6 6h12M12 6v13M9 19h6"/>']];
+  var NPTS = { trend: 2, ray: 2, hline: 1, vline: 1, rect: 2, fib: 2, text: 1, chan: 3, hray: 1, arrow: 2, measure: 2, ellipse: 2 };
   var FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 
   var CH = { aid: null, tf: 'D', ind: [], draw: [], tool: 'cursor', sel: null, theme: 'dark', log: false, magnet: false, hide: false, color: '#2962ff', data: [], disp: [], tmap: {}, live: [], series: [], prims: [], root: null, chart: null, candle: null, vol: null, pend: null, mouse: null, vr: null, loaded: false, busy: false, drag: null, popOpen: false, meta: null, uid: 1, modal: null, alerts: [], alog: [], rule: null, cerr: {}, vals: [] };
@@ -65,7 +77,36 @@
   function debounce(k, fn, ms) { clearTimeout(tmo[k]); tmo[k] = setTimeout(fn, ms || 700); }
   function savePref() { debounce('pref', function () { B.api('POST', '/api/chart', { pref: { ind: CH.ind, tf: CH.tf, theme: CH.theme, log: CH.log, magnet: CH.magnet, aid: CH.aid, cs: CH.cs } }).catch(function () { }); }); }
   function saveDraw() { var aid = CH.aid, d = CH.draw; debounce('draw', function () { if (aid) B.api('POST', '/api/chart', { aid: aid, draw: d }).catch(function () { }); }); }
-  function curAsset() { return B.D().assets.filter(function (a) { return a.id === CH.aid; })[0] || null; }
+  function curAsset() { return B.D().assets.filter(function (a) { return a.id === CH.aid; })[0] || extOf(CH.aid) || null; }
+
+  /* ---------- 2.24.0: qo'shimcha instrumentlar (aktivlar ro'yxatida bo'lmagan) va TradingView rejimi ---------- */
+  var EXT_PRE = [['Kripto (Binance)', 'kripto', ['BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'SOLUSDT', 'XRPUSDT', 'ADAUSDT', 'DOGEUSDT', 'TONUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'TRXUSDT', 'LTCUSDT', 'SHIBUSDT', 'NEARUSDT', 'ARBUSDT', 'OPUSDT', 'PEPEUSDT', 'SUIUSDT', 'AAVEUSDT', 'PAXGUSDT']],
+    ['AQSh aksiyalari', 'yahoo', ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'GOOGL', 'META', 'AMD', 'NFLX', 'JPM', 'KO', 'DIS']], ['ETF va indekslar', 'yahoo', ['SPY', 'QQQ', 'DIA', 'IWM', 'VTI', '^GSPC', '^IXIC', '^DJI', '^VIX']],
+    ['Metall, neft, valyuta', 'yahoo', ['GC=F', 'SI=F', 'CL=F', 'NG=F', 'EURUSD=X', 'GBPUSD=X', 'USDJPY=X', 'USDRUB=X', 'DX-Y.NYB']]];
+  function extList() { try { var l = JSON.parse(localStorage.getItem('barlos.chart.ext') || '[]'); return Array.isArray(l) ? l.filter(isExt) : []; } catch (e) { return []; } }
+  function extSave(l) { try { localStorage.setItem('barlos.chart.ext', JSON.stringify(l.slice(0, 60))); } catch (e) { } }
+  function isExt(id) { return /^x:(kripto|yahoo):[A-Za-z0-9.\-^=_]{1,20}$/.test(id || ''); }
+  function extOf(id) { var m = /^x:(kripto|yahoo):(.+)$/.exec(id || ''); return m ? { id: id, sym: m[2].toUpperCase(), name: m[2].toUpperCase(), curr: m[1] === 'kripto' ? 'USDT' : 'USD', group: m[1] === 'kripto' ? 'kripto' : 'xalqaro', ext: true } : null; }
+  function pickAsset(id) { CH.aid = id; try { localStorage.setItem('barlos.chart.aid', id); } catch (x) { } CH.hoverI = null; savePref(); refreshBars(); if (CH.tv) tvShow(); return loadLayout().then(function () { return load(true); }); }
+  function extHtml() {
+    var h = '<div class="pop-h"><b>Instrument qo‘shish</b><button type="button" data-ch="popclose">✕</button></div><p class="sub" style="margin:0 0 8px;opacity:.75">BARLOS aktivlari ro‘yxatida bo‘lmagan instrumentlarni ham ko‘ring va tahlil qiling. Shamlar Binance/Bitget (kripto) yoki Yahoo Finance (aksiya, ETF, indeks, metall, valyuta) dan olinadi. Internet kerak.</p>';
+    h += '<div class="pop-f" style="margin-bottom:8px"><select class="xp-k"><option value="kripto">Kripto (BTCUSDT)</option><option value="yahoo">Aksiya / ETF / indeks (AAPL, ^GSPC, GC=F)</option></select><input type="text" class="xp-in" placeholder="Belgi, masalan SOLUSDT yoki AAPL" maxlength="20" style="flex:1;min-width:120px"><button type="button" class="ch-b wide" data-ch="extgo">Qo‘shish</button></div>';
+    var mine = extList(); if (mine.length) h += '<div class="pop-add">' + mine.map(function (id) { var o = extOf(id); return '<span class="chip' + (id === CH.aid ? ' on' : '') + '"><span data-ch="extpick" data-v="' + esc(id) + '" style="cursor:pointer">' + esc(o.sym) + '</span> <span data-ch="extdel" data-v="' + esc(id) + '" title="Ro‘yxatdan olib tashlash" style="cursor:pointer;opacity:.6">✕</span></span>'; }).join('') + '</div>';
+    EXT_PRE.forEach(function (g) { h += '<div style="font-size:11px;opacity:.7;margin:8px 0 4px">' + esc(g[0]) + '</div><div class="pop-add">' + g[2].map(function (s) { return '<button type="button" class="chip" data-ch="extpick" data-v="x:' + g[1] + ':' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>'; });
+    return h;
+  }
+  function extAdd(id) { var l = extList(); if (l.indexOf(id) < 0) { l.unshift(id); extSave(l); } CH.popOpen = false; renderPop(); return pickAsset(id); }
+  var TVI = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', 'D': 'D', 'W': 'W', 'M': 'M' };
+  function tvSym() { var a = curAsset(); if (!a) return 'BINANCE:BTCUSDT'; if (a.group === 'kripto') { var q = String(a.sym).toUpperCase(); return 'BINANCE:' + (/USDT$/.test(q) ? q : q + 'USDT'); } return String(a.sym).replace(/on$/, ''); }
+  function loadTV() { if (window.TradingView) return Promise.resolve(); return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://s3.tradingview.com/tv.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  function tvShow() {
+    var box = CH.root.querySelector('.ch-tv'); box.hidden = !CH.tv; CH.root.classList.toggle('tvm', !!CH.tv); if (!CH.tv) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="ch-tvmsg">TradingView yuklanmoqda… (internet kerak)</div><div id="barlosTV" style="position:absolute;inset:0"></div>';
+    loadTV().then(function () {
+      new window.TradingView.widget({ container_id: 'barlosTV', autosize: true, symbol: tvSym(), interval: TVI[CH.tf] || 'D', timezone: 'Asia/Tashkent', theme: CH.theme === 'light' ? 'light' : 'dark', style: '1', locale: 'en', enable_publishing: false, allow_symbol_change: true, withdateranges: true, save_image: true, details: true, studies: ['BB@tv-basicstudies'] });
+      var m = box.querySelector('.ch-tvmsg'); if (m) m.remove();
+    }).catch(function () { box.innerHTML = '<div class="ch-tvmsg">TradingView yuklanmadi. Internet aloqasini tekshiring. BARLOS ichki grafigi (TV tugmasini qayta bosing) internetsiz ham ishlaydi, faqat narx manbalari kerak.</div>'; });
+  }
   function chartAssets() { return B.D().assets.filter(function (a) { return !a.archived && a.group !== 'naqd'; }); }
   function nid() { return 'i' + Date.now().toString(36) + (CH.uid++); }
   function fmt(v) { if (v == null || isNaN(v)) return '—'; var a = Math.abs(v); return v.toFixed(a >= 1000 ? 2 : a >= 1 ? 3 : a >= 0.01 ? 5 : 8).replace(/(\.\d*?[1-9])0+$|\.0+$/, '$1'); }
@@ -135,7 +176,7 @@
       var ctx = sc.context, W = sc.mediaSize.width, H = sc.mediaSize.height;
       ctx.save(); ctx.scale(sc.horizontalPixelRatio, sc.verticalPixelRatio); ctx.font = '12px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
       if (!CH.hide) CH.draw.forEach(function (d) { paint(ctx, d, W, H, d.id === CH.sel, false); });
-      if (CH.pend && CH.mouse) { var pr = { k: CH.pend.k, c: CH.color, pts: CH.pend.pts.concat([CH.mouse]).slice(0, NPTS[CH.pend.k]) }; if (pr.pts.length === NPTS[pr.k]) paint(ctx, pr, W, H, false, true); }
+      if (CH.pend && CH.mouse) { var pr = { k: CH.pend.k, c: CH.color, pts: CH.pend.pts.concat([CH.mouse]).slice(0, NPTS[CH.pend.k]) }; if (pr.pts.length === NPTS[pr.k] || (pr.k === 'chan' && pr.pts.length >= 2)) paint(ctx, pr, W, H, false, true); }
       ctx.restore();
     });
   };
@@ -171,6 +212,26 @@
         ctx.strokeStyle = lc; ctx.lineWidth = Math.max(1, (d.w || 1.6) - 0.6); ctx.setLineDash(dash(d.ls)); ctx.beginPath(); ctx.moveTo(xa, y); ctx.lineTo(xb, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = lc; ctx.fillText(q.v + (d.showP === false ? '' : '  (' + fmt(pr) + ')'), xa + 4, y - 7);
       });
       ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(P[1].x, P[1].y); ctx.stroke();
+    } else if (d.k === 'arrow') {
+      var aa = P[0], ab = P[1], ang = Math.atan2(ab.y - aa.y, ab.x - aa.x); ctx.beginPath(); ctx.moveTo(aa.x, aa.y); ctx.lineTo(ab.x, ab.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(ab.x, ab.y); ctx.lineTo(ab.x - 13 * Math.cos(ang - 0.42), ab.y - 13 * Math.sin(ang - 0.42)); ctx.lineTo(ab.x - 13 * Math.cos(ang + 0.42), ab.y - 13 * Math.sin(ang + 0.42)); ctx.closePath(); ctx.fill();
+    } else if (d.k === 'hray') {
+      ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); ctx.lineTo(W, P[0].y); ctx.stroke(); ctx.setLineDash([]); if (d.lab !== false) label(ctx, fmt(d.pts[0].p), W - 4, P[0].y, c, true);
+    } else if (d.k === 'measure') {
+      var up = d.pts[1].p >= d.pts[0].p, mc = up ? '#26a69a' : '#ef5350', mx0 = Math.min(P[0].x, P[1].x), my0 = Math.min(P[0].y, P[1].y), mw = Math.abs(P[1].x - P[0].x), mh = Math.abs(P[1].y - P[0].y);
+      ctx.fillStyle = hexA(mc, 0.16); ctx.fillRect(mx0, my0, mw, mh); ctx.strokeStyle = mc; ctx.setLineDash([4, 3]); ctx.strokeRect(mx0, my0, mw, mh); ctx.setLineDash([]);
+      var dp2 = d.pts[1].p - d.pts[0].p, pc2 = d.pts[0].p ? dp2 / d.pts[0].p * 100 : 0, nb2 = Math.abs(Math.round((d.pts[1].t - d.pts[0].t) / step()));
+      label(ctx, (dp2 >= 0 ? '+' : '') + fmt(dp2) + ' (' + (pc2 >= 0 ? '+' : '') + pc2.toFixed(2) + '%) · ' + nb2 + ' sham', mx0 + 4, up ? my0 - 8 : my0 + mh + 8, mc);
+    } else if (d.k === 'ellipse') {
+      var ex = (P[0].x + P[1].x) / 2, ey = (P[0].y + P[1].y) / 2, rx = Math.max(1, Math.abs(P[1].x - P[0].x) / 2), ry = Math.max(1, Math.abs(P[1].y - P[0].y) / 2);
+      ctx.beginPath(); ctx.ellipse(ex, ey, rx, ry, 0, 0, 6.2832); if (d.fill !== false) { ctx.fillStyle = hexA(c, fa); ctx.fill(); } ctx.stroke();
+    } else if (d.k === 'chan') {
+      var ca = P[0], cb = P[1]; ctx.beginPath(); ctx.moveTo(ca.x, ca.y); ctx.lineTo(cb.x, cb.y); ctx.stroke();
+      if (P[2]) {
+        var sl = cb.x !== ca.x ? (cb.y - ca.y) / (cb.x - ca.x) : 0, off = P[2].y - (ca.y + sl * (P[2].x - ca.x));
+        if (d.fill !== false) { ctx.fillStyle = hexA(c, fa); ctx.beginPath(); ctx.moveTo(ca.x, ca.y); ctx.lineTo(cb.x, cb.y); ctx.lineTo(cb.x, cb.y + off); ctx.lineTo(ca.x, ca.y + off); ctx.closePath(); ctx.fill(); }
+        ctx.beginPath(); ctx.moveTo(ca.x, ca.y + off); ctx.lineTo(cb.x, cb.y + off); ctx.stroke(); ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(ca.x, ca.y + off / 2); ctx.lineTo(cb.x, cb.y + off / 2); ctx.stroke();
+      }
     } else if (d.k === 'text') {
       ctx.font = (d.bd === false ? '' : '600 ') + fs + 'px Inter, system-ui, sans-serif'; var tw = ctx.measureText(d.tx || '').width; if (d.bg) { ctx.fillStyle = hexA(c, 0.18); ctx.fillRect(P[0].x + 3, P[0].y - fs * 0.8, tw + 8, fs * 1.6); }
       ctx.fillStyle = c; ctx.fillText(d.tx || '', P[0].x + 6, P[0].y); ctx.font = '12px Inter, system-ui, sans-serif'; ctx.beginPath(); ctx.arc(P[0].x, P[0].y, 2.5, 0, 6.2832); ctx.fill();
@@ -188,6 +249,9 @@
       else if (d.k === 'ray') ok = dseg(x, y, P[0], { x: P[0].x + (P[1].x - P[0].x) * 1e3, y: P[0].y + (P[1].y - P[0].y) * 1e3 }) < 7 && (P[1].x >= P[0].x ? x >= P[0].x - 7 : x <= P[0].x + 7);
       else if (d.k === 'hline') ok = Math.abs(y - P[0].y) < 7; else if (d.k === 'vline') ok = Math.abs(x - P[0].x) < 7;
       else if (d.k === 'rect' || d.k === 'fib') ok = x >= Math.min(P[0].x, P[1].x) - 5 && x <= Math.max(P[0].x, P[1].x) + 5 && y >= Math.min(P[0].y, P[1].y) - 5 && y <= Math.max(P[0].y, P[1].y) + 5;
+      else if (d.k === 'arrow') ok = dseg(x, y, P[0], P[1]) < 7; else if (d.k === 'hray') ok = Math.abs(y - P[0].y) < 7 && x >= P[0].x - 7;
+      else if (d.k === 'measure' || d.k === 'ellipse') ok = x >= Math.min(P[0].x, P[1].x) - 5 && x <= Math.max(P[0].x, P[1].x) + 5 && y >= Math.min(P[0].y, P[1].y) - 5 && y <= Math.max(P[0].y, P[1].y) + 5;
+      else if (d.k === 'chan') { var csl = P[1].x !== P[0].x ? (P[1].y - P[0].y) / (P[1].x - P[0].x) : 0, coff = P[2].y - (P[0].y + csl * (P[2].x - P[0].x)); ok = dseg(x, y, P[0], P[1]) < 7 || dseg(x, y, { x: P[0].x, y: P[0].y + coff }, { x: P[1].x, y: P[1].y + coff }) < 7; }
       else if (d.k === 'text') ok = Math.abs(y - P[0].y) < 11 && x >= P[0].x - 6 && x <= P[0].x + 8 + (d.tx || '').length * 7.5;
       if (ok) return { id: d.id, h: -1 };
     }
@@ -195,6 +259,21 @@
   }
 
   /* ---------- indikatorlarni qurish ---------- */
+
+  /* 2.24.0: umumiy tuzilmali indikatorlar. sub: alohida panel; rng: [min,max] qat'iy; lv: gorizontal chiziqlar [[kalit, qiymat]]; fills: [[yuqori, quyi, fon kaliti]] */
+  var GEN = {
+    vwap: { calc: function (P) { return { l: Ind.vwap(CH.data, CH.disp) }; }, title: function () { return 'VWAP'; } },
+    atr: { sub: 1, calc: function (P) { return { l: Ind.atr(CH.data, Math.max(1, P.len | 0)) }; }, title: function (P) { return 'ATR ' + P.len; } },
+    stoch: { sub: 1, rng: [0, 100], lv: [['hi', 80], ['lo', 20]], calc: function (P) { return Ind.stoch(CH.data, Math.max(1, P.k | 0), Math.max(1, P.sm | 0), Math.max(1, P.d | 0)); }, title: function (P) { return 'Stoch ' + P.k + ' ' + P.sm + ' ' + P.d; } },
+    cci: { sub: 1, lv: [['hi', 100], ['lo', -100]], calc: function (P) { return { l: Ind.cci(CH.data, Math.max(2, P.len | 0)) }; }, title: function (P) { return 'CCI ' + P.len; } },
+    adx: { sub: 1, lv: [['mid', 25]], calc: function (P) { return Ind.adx(CH.data, Math.max(2, P.len | 0), Math.max(2, P.sm | 0)); }, title: function (P) { return 'ADX ' + P.len + ' ' + P.sm; } },
+    obv: { sub: 1, calc: function () { return { l: Ind.obv(CH.data) }; }, title: function () { return 'OBV'; } },
+    willr: { sub: 1, rng: [-100, 0], lv: [['hi', -20], ['lo', -80]], calc: function (P) { return { l: Ind.willr(CH.data, Math.max(2, P.len | 0)) }; }, title: function (P) { return '%R ' + P.len; } },
+    mom: { sub: 1, lv: [['mid', 0]], calc: function (P) { return { l: Ind.mom(Ind.srcArr(CH.data, P.src), Math.max(1, P.len | 0)) }; }, title: function (P) { return 'MOM ' + P.len; } },
+    donch: { fills: [['upper', 'lower', 'fill']], calc: function (P) { return Ind.donch(CH.data, Math.max(2, P.len | 0)); }, title: function (P) { return 'DC ' + P.len; } },
+    keltner: { fills: [['upper', 'lower', 'fill']], calc: function (P) { return Ind.keltner(CH.data, Math.max(2, P.len | 0), P.mult || 2, Math.max(1, P.atr | 0)); }, title: function (P) { return 'KC ' + P.len + ' ' + P.mult; } },
+    supertrend: { gap: 1, calc: function (P) { var r = Ind.supertrend(CH.data, Math.max(1, P.len | 0), P.mult || 3); return { up: r.st.map(function (v, i) { return r.dir[i] === 1 ? v : NaN; }), dn: r.st.map(function (v, i) { return r.dir[i] === -1 ? v : NaN; }) }; }, title: function (P) { return 'ST ' + P.len + ' ' + P.mult; } }
+  };
   function sty(it, k) {
     var d = (CAT[it.k].lines || []).filter(function (l) { return l.k === k; })[0] || {}, o = (it.s && it.s[k]) || {};
     return { c: o.c || d.c || '#2962ff', w: o.w || d.w || 1.5, ls: o.ls != null ? o.ls : (d.ls || 0), v: o.v !== false, a: d.a, def: d };
@@ -202,6 +281,7 @@
   function pOf(it) { return Object.assign({}, CAT[it.k].def, it.p); }
   function hexA(c, a) { var r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16); return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; }
   function mapLine(arr, colors) { var o = []; for (var i = 0; i < arr.length; i++) if (arr[i] === arr[i] && arr[i] != null && isFinite(arr[i])) { var q = { time: CH.disp[i], value: arr[i] }; if (colors) q.color = colors[i]; o.push(q); } return o; }
+  function mapGap(arr) { var o = []; for (var i = 0; i < arr.length; i++) o.push(arr[i] === arr[i] && arr[i] != null && isFinite(arr[i]) ? { time: CH.disp[i], value: arr[i] } : { time: CH.disp[i] }); return o; }
   function lineS(pane, st, extra) {
     var s = CH.chart.addSeries(LW.LineSeries, Object.assign({ color: st.c, lineWidth: st.w, lineStyle: st.ls, visible: st.v, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, extra || {}), pane); CH.series.push(s); return s;
   }
@@ -270,6 +350,16 @@
           fe.set(P.fill === false ? [] : pts(r.e1, r.e2, function (i) { return hexA(bull[i] ? bu.c : be.c, 0.22); }));
           CH.mk = r.signals.filter(function (s) { return s.side === 'BUY' ? mb.v : ms.v; }).map(function (s) { return s.side === 'BUY' ? { time: CH.disp[s.i], position: 'belowBar', shape: 'arrowUp', color: mb.c, text: '' } : { time: CH.disp[s.i], position: 'aboveBar', shape: 'arrowDown', color: ms.c, text: '' }; });
           reg([{ label: 'EMA ' + P.e1, col: bu.c, arr: r.e1 }, { label: 'EMA ' + P.e2, col: bu.c, arr: r.e2 }, { label: 'EMA ' + P.e3, col: c3.c, arr: r.e3 }, { label: 'EMA ' + P.e4, col: c4.c, arr: r.e4 }, { label: '3σ+', col: a3.c, arr: r.u3 }, { label: '3σ−', col: b3.c, arr: r.l3 }]);
+        });
+      } else if (GEN[it.k]) {
+        var G = GEN[it.k], gp = G.sub ? pane++ : 0, defL = CAT[it.k].lines, gl = defL.filter(function (l) { return !l.fill && !(G.lv || []).some(function (q) { return q[0] === l.k; }); }), gs = {}, first = null;
+        gl.forEach(function (l) { var st = sty(it, l.k), sr = lineS(gp, st, G.rng ? { autoscaleInfoProvider: range01(G.rng[0], G.rng[1]) } : undefined); gs[l.k] = { st: st, s: sr }; if (!first) first = sr; });
+        (G.lv || []).forEach(function (q) { if (first) lvl(first, q[1], sty(it, q[0])); });
+        var gf = (G.fills || []).map(function (f) { return { f: f, p: fillP(), st: sty(it, f[2]) }; }); L.name = G.title(P); if (G.sub) subs.push(gp);
+        CH.live.push(function () {
+          var r = G.calc(P); gl.forEach(function (l) { gs[l.k].s.setData((G.gap ? mapGap : mapLine)(r[l.k] || [])); });
+          gf.forEach(function (x) { x.p.set(x.st.v ? CH.disp.map(function (t, i) { return { time: t, a: r[x.f[0]][i], b: r[x.f[1]][i], col: hexA(x.st.c, x.st.a) }; }).filter(function (q) { return q.a === q.a && q.b === q.b; }) : []); });
+          reg(gl.map(function (l) { return { label: l.label, col: gs[l.k].st.c, arr: r[l.k] || [] }; }));
         });
       } else if (it.k === 'custom') {
         var ser = [], subP = null;
@@ -355,6 +445,7 @@
 
   /* ---------- indikatorlar ro'yxati paneli ---------- */
   function popHtml() {
+    if (CH.popMode === 'ext') return extHtml();
     var adm = B.isAdmin(), h = '<div class="pop-h"><b>Indikatorlar</b><button type="button" data-ch="popclose">✕</button></div><div class="pop-add">';
     Object.keys(CAT).forEach(function (k) { if (CAT[k].admin && !adm) return; var has = CAT[k].single && CH.ind.some(function (x) { return x.k === k; }); h += '<button type="button" class="chip" data-ch="indadd" data-k="' + k + '"' + (has ? ' disabled' : '') + '>+ ' + esc(CAT[k].name) + '</button>'; });
     h += '</div><div class="pop-list">';
@@ -428,7 +519,7 @@
       if (d.k === 'trend') h += dchk(d, 'extL', 'Chapga davom ettirish', false) + dchk(d, 'extR', 'O‘ngga davom ettirish', false);
       if (d.k === 'trend' || d.k === 'ray') h += dchk(d, 'info', 'Narx o‘zgarishi va shamlar sonini ko‘rsatish', false);
       if (d.k === 'hline') h += dchk(d, 'lab', 'Narx yorlig‘ini ko‘rsatish', true);
-      if (d.k === 'rect' || d.k === 'fib') h += dchk(d, 'fill', 'To‘ldirish', true) + '<label class="md-r"><span>Shaffoflik (to‘ldirish kuchi)</span><input type="number" min="0" max="100" step="2" data-ch="dp" data-p="fa" data-num="1" value="' + (d.fa == null ? (d.k === 'fib' ? 10 : 12) : d.fa) + '"></label>';
+      if (d.k === 'rect' || d.k === 'fib' || d.k === 'ellipse' || d.k === 'chan') h += dchk(d, 'fill', 'To‘ldirish', true) + '<label class="md-r"><span>Shaffoflik (to‘ldirish kuchi)</span><input type="number" min="0" max="100" step="2" data-ch="dp" data-p="fa" data-num="1" value="' + (d.fa == null ? (d.k === 'fib' ? 10 : 12) : d.fa) + '"></label>';
       if (d.k === 'fib') {
         h += dchk(d, 'extR', 'O‘ngga chart chetigacha uzaytirish', false) + dchk(d, 'showP', 'Narxlarni ko‘rsatish', true) + dchk(d, 'rev', 'Teskari yo‘nalish', false) + '<p class="muted" style="margin:4px 0">Darajalar:</p>';
         fibLv(d).forEach(function (q, i) { h += '<div class="md-r"><label class="chk"><input type="checkbox" data-ch="dlv" data-i="' + i + '" data-f="on"' + (q.on !== false ? ' checked' : '') + '> daraja</label><span class="md-st"><input type="number" step="0.001" data-ch="dlv" data-i="' + i + '" data-f="v" value="' + q.v + '"><input type="color" data-ch="dlv" data-i="' + i + '" data-f="c" value="' + (q.c || d.c || '#2962ff') + '"></span></div>'; });
@@ -538,9 +629,9 @@
   /* ---------- yuqori qator va asboblar paneli ---------- */
   function topHtml() {
     var as = chartAssets(), adm = B.isAdmin();
-    return '<select class="ch-asset" data-ch="asset">' + as.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === CH.aid ? ' selected' : '') + '>' + esc(a.sym) + ' — ' + esc(a.name) + '</option>'; }).join('') + '</select><span class="ch-sep"></span>' +
+    return '<select class="ch-asset" data-ch="asset">' + as.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === CH.aid ? ' selected' : '') + '>' + esc(a.sym) + ' — ' + esc(a.name) + '</option>'; }).join('') + (extList().length || isExt(CH.aid) ? '<optgroup label="Qo‘shimcha instrumentlar">' + (extList().indexOf(CH.aid) < 0 && isExt(CH.aid) ? [CH.aid] : []).concat(extList()).map(function (id) { return '<option value="' + esc(id) + '"' + (id === CH.aid ? ' selected' : '') + '>' + esc(extOf(id).sym) + '</option>'; }).join('') + '</optgroup>' : '') + '</select><button type="button" class="ch-b" data-ch="extpop" title="Boshqa instrument qo‘shish (kripto, aksiya, ETF, indeks, metall, valyuta)">＋</button><span class="ch-sep"></span>' +
       TFL.map(function (t) { return '<button type="button" class="ch-b' + (t === CH.tf ? ' on' : '') + '" data-ch="tf" data-v="' + t + '">' + t + '</button>'; }).join('') + '<span class="ch-sep"></span>' +
-      '<button type="button" class="ch-b wide" data-ch="pop">ƒx Indikatorlar</button><button type="button" class="ch-b wide" data-ch="alerts">🔔 Alert' + (CH.alerts.filter(function (a) { return a.active; }).length ? ' (' + CH.alerts.filter(function (a) { return a.active; }).length + ')' : '') + '</button><button type="button" class="ch-b' + (CH.log ? ' on' : '') + '" data-ch="log" title="Logarifmik shkala">log</button>' +
+      '<button type="button" class="ch-b wide" data-ch="pop">ƒx Indikatorlar</button><button type="button" class="ch-b wide' + (CH.tv ? ' on' : '') + '" data-ch="tv" title="TradingView grafigini shu yerda ochish (internet kerak)">TradingView</button><button type="button" class="ch-b wide" data-ch="alerts">🔔 Alert' + (CH.alerts.filter(function (a) { return a.active; }).length ? ' (' + CH.alerts.filter(function (a) { return a.active; }).length + ')' : '') + '</button><button type="button" class="ch-b' + (CH.log ? ' on' : '') + '" data-ch="log" title="Logarifmik shkala">log</button>' +
       (adm ? '<button type="button" class="ch-b wide" data-ch="upl" title="Excel/CSV dan kunlik tarix yuklash">⬆ Tarix</button>' : '') +
       '<span class="ch-sp"></span><span class="ch-status"></span><button type="button" class="ch-b" data-ch="cset" title="Chart sozlamalari">⚙</button><button type="button" class="ch-b" data-ch="theme" title="Mavzu">◐</button><button type="button" class="ch-b" data-ch="shot" title="Rasmga olish">📷</button><button type="button" class="ch-b" data-ch="full" title="To‘liq ekran">⛶</button>';
   }
@@ -550,7 +641,7 @@
       '<button type="button" class="ch-t' + (CH.hide ? ' on' : '') + '" data-ch="hide" title="Chizmalarni yashirish"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
       '<button type="button" class="ch-t" data-ch="deldraw" title="Tanlanganini o‘chirish"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' +
       '<button type="button" class="ch-t" data-ch="clrdraw" title="Barcha chizmalarni tozalash"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>' +
-      '<span class="ch-hr"></span><div class="ch-cols">' + COLORS.map(function (c) { return '<button type="button" class="ch-c' + (CH.color === c ? ' on' : '') + '" data-ch="color" data-v="' + c + '" style="background:' + c + '"></button>'; }).join('') + '</div>';
+      '<span class="ch-hr"></span><div class="ch-cols">' + COLORS.map(function (c) { return '<button type="button" class="ch-c' + (CH.color === c ? ' on' : '') + '" data-ch="color" data-v="' + c + '" style="background:' + c + '"></button>'; }).join('') + '<input type="color" class="ch-cp" data-ch="colorin" value="' + CH.color + '" title="Istalgan rang"></div>';
     return h;
   }
   function refreshBars() { CH.root.querySelector('.ch-top').innerHTML = topHtml(); CH.root.querySelector('.ch-tools').innerHTML = toolsHtml(); showStatus(CH.meta ? 'Manba: ' + CH.meta.source : ''); }
@@ -649,7 +740,7 @@
   }
   function onAct(el) {
     var a = el.getAttribute('data-ch'), v = el.getAttribute('data-v'), id = el.getAttribute('data-id');
-    if (a === 'tf') { CH.tf = v; refreshBars(); CH.hoverI = null; savePref(); load(true).then(function () { buildInd(); }); }
+    if (a === 'tf') { CH.tf = v; refreshBars(); CH.hoverI = null; savePref(); if (CH.tv) tvShow(); load(true).then(function () { buildInd(); }); }
     else if (a === 'tool') setTool(v);
     else if (a === 'magnet') { CH.magnet = !CH.magnet; refreshBars(); savePref(); }
     else if (a === 'hide') { CH.hide = !CH.hide; refreshBars(); CH.prim.req(); }
@@ -657,8 +748,13 @@
     else if (a === 'clrdraw') { if (CH.draw.length && confirm('Bu aktivdagi barcha chizmalar o‘chirilsinmi?')) { pushUndo(jd()); CH.draw = CH.draw.filter(function (q) { return q.lock; }); CH.sel = null; CH.prim.req(); saveDraw(); updDT(); } }
     else if (a === 'color') { CH.color = v; var d = selD(); if (d && !d.lock) { pushUndo(jd()); d.c = v; saveDraw(); CH.prim.req(); updDT(); } refreshBars(); }
     else if (a === 'log') { CH.log = !CH.log; CH.cs.sc.mode = CH.log ? 'log' : 'normal'; applyScale(); refreshBars(); savePref(); }
-    else if (a === 'pop') { CH.popOpen = !CH.popOpen; renderPop(); }
-    else if (a === 'popclose') { CH.popOpen = false; renderPop(); }
+    else if (a === 'pop') { CH.popOpen = CH.popMode === 'ext' ? true : !CH.popOpen; CH.popMode = 'ind'; renderPop(); }
+    else if (a === 'extpop') { CH.popOpen = CH.popMode === 'ext' ? !CH.popOpen : true; CH.popMode = 'ext'; renderPop(); }
+    else if (a === 'extgo') { var kk = CH.root.querySelector('.xp-k').value, sy = (CH.root.querySelector('.xp-in').value || '').trim().toUpperCase(); if (!/^[A-Z0-9.\-^=_]{1,20}$/.test(sy)) { B.toast('Belgi noto‘g‘ri'); return; } if (kk === 'kripto' && !/USDT$/.test(sy)) sy += 'USDT'; extAdd('x:' + kk + ':' + sy); }
+    else if (a === 'extpick') extAdd(v)
+    else if (a === 'extdel') { extSave(extList().filter(function (q) { return q !== v; })); if (CH.aid === v) { var f0 = chartAssets()[0]; if (f0) pickAsset(f0.id); } refreshBars(); renderPop(); }
+    else if (a === 'tv') { CH.tv = !CH.tv; refreshBars(); tvShow(); }
+    else if (a === 'popclose') { CH.popOpen = false; CH.popMode = 'ind'; renderPop(); }
     else if (a === 'indadd') { var k = el.getAttribute('data-k'), it = { id: nid(), k: k, on: true, p: Object.assign({}, CAT[k].def) }; if (k === 'custom') it.p.code = CUSTOM_TPL; CH.ind.push(it); buildInd(); renderPop(); savePref(); if (k === 'custom') { CH.modal = { type: 'ind', id: it.id, tab: 'src' }; renderModal(); } }
     else if (a === 'inddel') { CH.ind = CH.ind.filter(function (x) { return x.id !== id; }); if (CH.modal && CH.modal.id === id) CH.modal = null; buildInd(); renderPop(); renderModal(); savePref(); }
     else if (a === 'indoff') { var x = indById(id); if (x) x.on = !x.on; buildInd(); renderPop(); savePref(); }
@@ -726,7 +822,7 @@
   /* ---------- yaratish ---------- */
   function build() {
     var root = document.createElement('div'); root.className = 'ch';
-    root.innerHTML = '<div class="ch-top"></div><div class="ch-body"><div class="ch-tools"></div><div class="ch-stage"><div class="ch-chart"></div><div class="ch-cd" hidden></div><div class="ch-dt" hidden></div><div class="ch-legend"></div><div class="ch-warn" hidden></div><div class="ch-pop" hidden></div><div class="ch-modal" hidden></div></div></div><input type="file" class="ch-file" accept=".xlsx,.xls,.csv,.txt,.html" multiple hidden>';
+    root.innerHTML = '<div class="ch-top"></div><div class="ch-body"><div class="ch-tools"></div><div class="ch-stage"><div class="ch-chart"></div><div class="ch-tv" hidden></div><div class="ch-cd" hidden></div><div class="ch-dt" hidden></div><div class="ch-legend"></div><div class="ch-warn" hidden></div><div class="ch-pop" hidden></div><div class="ch-modal" hidden></div></div></div><input type="file" class="ch-file" accept=".xlsx,.xls,.csv,.txt,.html" multiple hidden>';
     CH.root = root; var o = themeOpts(CH.theme);
     CH.chart = LW.createChart(root.querySelector('.ch-chart'), {
       autoSize: true, layout: { background: { type: LW.ColorType.Solid, color: o.bg }, textColor: o.tx, fontFamily: 'Inter, system-ui, sans-serif', panes: { separatorColor: o.bd } }, grid: { vertLines: { color: o.grid }, horzLines: { color: o.grid } },
@@ -750,7 +846,8 @@
     root.addEventListener('click', function (e) { var el = e.target.closest('[data-ch]'); if (el && /^(BUTTON|SPAN|DIV|SVG|PATH)$/i.test(el.tagName) && el.tagName !== 'SELECT') onAct(el); });
     root.addEventListener('change', function (e) {
       var t = e.target, a = t.getAttribute('data-ch'); if (!a) return;
-      if (a === 'asset') { CH.aid = t.value; try { localStorage.setItem('barlos.chart.aid', CH.aid); } catch (x) { } CH.hoverI = null; savePref(); loadLayout().then(function () { return load(true); }); }
+      if (a === 'asset') pickAsset(t.value);
+      else if (a === 'colorin') onAct({ getAttribute: function (k) { return k === 'data-ch' ? 'color' : k === 'data-v' ? t.value : null; } });
       else if (a === 'indp') onField(t); else if (t.tagName === 'INPUT' && t.type === 'file') doUpload(t.files); else onField(t);
     });
     root.addEventListener('input', function (e) { var t = e.target, a = t.getAttribute('data-ch'); if (a === 'alname' || a === 'almsg' || a === 'alv' || a === 'alp' || a === 'mp' && t.type === 'number' || a === 'dtcolor' || a === 'dpt' && t.type === 'number' || a === 'dlv' && t.type !== 'checkbox' || a === 'dp' && t.type !== 'checkbox' && t.tagName !== 'SELECT' || a === 'cs' && (t.type === 'number' || t.type === 'color')) onField(t); });
@@ -763,7 +860,7 @@
     B.api('GET', '/api/chart').then(function (r) {
       var p = r.pref;
       if (p) { CH.ind = (p.ind || []).filter(function (x) { return CAT[x.k] && (!CAT[x.k].admin || B.isAdmin()); }); CH.tf = p.tf || 'D'; CH.theme = p.theme || 'dark'; CH.log = !!p.log; CH.magnet = !!p.magnet; CH.cs = dmerge(CS0, p.cs || {}); setTZ(); if (p.aid) saved = saved || p.aid; } else CH.ind = defaults();
-      CH.aid = (as.filter(function (a) { return a.id === saved; })[0] || as[0] || {}).id; applyTheme(); applyScale(); applyTimeFmt(); refreshBars();
+      CH.aid = isExt(saved) ? saved : (as.filter(function (a) { return a.id === saved; })[0] || as[0] || {}).id; applyTheme(); applyScale(); applyTimeFmt(); refreshBars();
       return loadLayout();
     }).then(function () { buildInd(); loadAlerts().then(function () { if (CH.root) refreshBars(); }); return load(true); }).then(function () { CH.loaded = true; CH.initing = false; buildInd(); }).catch(function (e) { CH.initing = false; showStatus(e.message, true); });
   }
@@ -775,8 +872,8 @@
     var host = document.getElementById('chartHost'); if (!host) return;
     if (!CH.root) init();
     host.appendChild(CH.root);
-    var as = chartAssets(); if (CH.aid && !as.some(function (a) { return a.id === CH.aid; }) && as.length) { CH.aid = as[0].id; loadLayout().then(function () { load(true); }); }
-    var sel = CH.root.querySelector('.ch-asset'); if (sel && CH.loaded && sel.options.length !== as.length) CH.root.querySelector('.ch-top').innerHTML = topHtml();
+    var as = chartAssets(); if (CH.aid && !isExt(CH.aid) && !as.some(function (a) { return a.id === CH.aid; }) && as.length) { CH.aid = as[0].id; loadLayout().then(function () { load(true); }); }
+    var sel = CH.root.querySelector('.ch-asset'); if (sel && CH.loaded && sel.options.length !== as.length + extList().length + (isExt(CH.aid) && extList().indexOf(CH.aid) < 0 ? 1 : 0)) CH.root.querySelector('.ch-top').innerHTML = topHtml();
     requestAnimationFrame(function () { try { CH.chart.resize(CH.root.querySelector('.ch-chart').clientWidth, CH.root.querySelector('.ch-chart').clientHeight); if (CH.vr) CH.chart.timeScale().setVisibleLogicalRange(CH.vr); tick(); } catch (e) { } });
   };
   /* Alert ishga tushganda istalgan sahifada xabar */

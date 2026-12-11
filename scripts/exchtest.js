@@ -25,6 +25,8 @@ const srv = http.createServer((req, res) => {
     if (P === '/drive/v3/files/F1') return J({ id: 'F1', trashed: false });
     if (P === '/upload/drive/v3/files') { const m = /"id":"([^"]+)"/.exec(b); return J({ id: m ? m[1] : 'D0', webViewLink: 'https://drive.google.com/file/d/X/view' }); }
     if (/\/permissions$/.test(P)) return J({ id: 'perm' });
+    if (P === '/drive/v3/files/DOC1/export') { res.writeHead(200, { 'Content-Type': 'application/pdf' }); return res.end('%PDF-1.4 docdan'); }
+    if (P === '/drive/v3/files/DOC1' && req.method === 'DELETE') { res.writeHead(204); return res.end(); }
     if (P === '/orders' && req.method === 'POST') return J({ id: 'B-1', pay_url: 'https://bank.test/pay/B-1' });
     if (P === '/orders/B-1') return J({ id: 'B-1', status: 'paid', amount: 25000000 });
     if (P === '/v1/api/iserver/auth/status') return J({ authenticated: true });
@@ -81,6 +83,10 @@ srv.listen(0, async () => {
     const pu = await G.uploadPdf('a.pdf', Buffer.from('%PDF-bayt'), nid); const up2 = log.filter(l => l.p === '/upload/drive/v3/files')[0];
     ok(pu.id === nid && pu.link === 'https://drive.google.com/file/d/GEN1/view' && up2.h.authorization === 'Bearer AT1' && /multipart\/related/.test(up2.h['content-type']) && up2.b.indexOf('"mimeType":"application/pdf"') > 0 && up2.b.indexOf('"id":"GEN1"') > 0 && up2.b.indexOf('"parents":["F1"]') > 0 && up2.b.indexOf('%PDF-bayt') > 0, 'Google: PDF oldindan olingan id bilan, papkaga yuklandi');
     const pm = log.filter(l => /permissions$/.test(l.p)); ok(pm.length === 1 && /"role":"reader"/.test(pm[0].b) && /"type":"anyone"/.test(pm[0].b), 'Google: QR ochilishi uchun PDF havola bilan o‘qishga ochildi');
+    const gd = await G.createDoc('hisobot', '<html><body>salom</body></html>'); const up3 = log.filter(l => l.p === '/upload/drive/v3/files').pop();
+    ok(up3.b.indexOf('"mimeType":"application/vnd.google-apps.document"') > 0 && /text\/html/.test(up3.b) && /^https:\/\/docs\.google\.com\/document\/d\//.test(gd.link), 'Google: HTML Google Docs hujjatiga aylantirib yuklandi');
+    const ex1 = await G.exportPdf('DOC1'); ok(ex1.toString().startsWith('%PDF'), 'Google: Docs PDF qilib olindi');
+    await G.deleteFile('DOC1'); ok(log.some(l => l.p === '/drive/v3/files/DOC1' && l.m === 'DELETE'), 'Google: fayl o‘chirildi');
     G.disconnect(); ok(!G.status().on, 'Google: uzildi');
     /* kalitsiz */
     delete process.env.BINANCE_API_KEY; ok(!ex.get('Binance').ready(), 'kalitsiz binance tayyor emas'); ok(ex.get('Mock') === null || process.env.EXCH_MOCK === '1', 'Mock faqat EXCH_MOCK=1 da');

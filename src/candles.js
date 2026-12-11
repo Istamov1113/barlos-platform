@@ -173,4 +173,20 @@ async function get(a, tf, store) {
   }
   cache.set(key, { t: Date.now(), v }); return v;
 }
-module.exports = { dayKeyFor, daily, get, TFS, fromHistory, aggregate, plan, rollup, closeRule, clearCache, setTtl };
+
+/* ---- Qo'shimcha instrumentlar (aktivlar ro'yxatida yo'q): id = "x:kripto:SOLUSDT" yoki "x:yahoo:AAPL". Shamlar to'g'ridan-to'g'ri manbadan olinadi. ---- */
+const EXT_RE = /^x:(kripto|yahoo):([A-Za-z0-9.\-^=_]{1,20})$/;
+function extAsset(id) {
+  const m = EXT_RE.exec(String(id || '')); if (!m) return null; const sym = m[2].toUpperCase();
+  return { id: String(id), sym, name: sym, curr: m[1] === 'kripto' ? 'USDT' : 'USD', group: m[1] === 'kripto' ? 'kripto' : 'xalqaro', ext: true, csym: m[1] === 'kripto' ? 'bitget:' + sym : 'yahoo:' + sym };
+}
+async function getExt(a, tf) {
+  if (!TFS[tf]) throw new Error('Vaqt oralig‘i noto‘g‘ri');
+  const key = a.id + '|' + tf, hit = cache.get(key); if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const kind = a.csym.split(':')[0], sym = a.csym.split(':')[1]; let cs, src = '', warn = null;
+  if (kind === 'bitget') { cs = await bitget(sym, tf); src = 'Binance/Bitget · ' + sym; }
+  else { try { cs = await yahoo(sym, tf, ['D', 'W', 'M'].indexOf(tf) >= 0); src = 'Yahoo Finance · ' + sym; } catch (e) { if (['D', 'W'].indexOf(tf) < 0) throw e; cs = await stooq(sym.toLowerCase().indexOf('.') < 0 ? sym.toLowerCase() + '.us' : sym.toLowerCase(), 'D'); if (tf === 'W') cs = rollup(cs, 'W'); src = 'Stooq · ' + sym; } }
+  if (!cs || !cs.length) throw new Error('"' + sym + '" uchun sham topilmadi');
+  const v = { candles: cs, source: src, synthetic: false, warn, rule: closeRule(a), native: cs }; cache.set(key, { t: Date.now(), v }); return v;
+}
+module.exports = { extAsset, getExt, dayKeyFor, daily, get, TFS, fromHistory, aggregate, plan, rollup, closeRule, clearCache, setTtl };

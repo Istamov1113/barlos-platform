@@ -1,0 +1,2719 @@
+[
+{
+"t": "title",
+"text": "Investitsiya aktivlarini ishonchli boshqarish SHARTNOMASI № [●]"
+},
+{
+"t": "tbl",
+"i": 0,
+"rows": [
+[
+"[today]",
+"№___",
+"Jondor tumani"
+]
+]
+},
+{
+"t": "h2",
+"text": "1. Shartnomaning mazmuni:"
+},
+{
+"t": "p",
+"runs": [
+[
+"1.1. Tomonlar “BARLOS” AJ, qimmatli qog‘ozlar bozorida investitsiya aktivlarining ishonchli boshqaruvchisi sifatida professional faoliyatni amalga oshirish huquqini beruvchi litsenziya (№ [●], [kk.oo.yyyy] sanada Istiqbolli loyihalar milliy agentligi tomonidan berilgan)ga asosida faoliyat yurituvchi, STIR [●], manzili: [●], E.I.Istamov vakili timsolida Ustav asosida harakat qiluvchi (keyingi o‘rinlarda — Boshqaruvchi deb ham yuritiladi), bir tomondan va [F.I.Sh.], JShShIR [●], pasport [seriya, raqam, kim tomonidan va qachon berilgan], yashash manzili: [●], telefon: [●] (keyingi o‘rinlarda — Naf oluvchi deb ham yuritiladi), ikkinchi tomondan quyidagilar to‘g‘risida ushbu shartnomani (keyingi o‘rinlarda — Shartnoma deb ham yuritiladi) tuzdilar.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "2. Shartnoma predmeti va ishonchli boshqaruv obyektlari"
+},
+{
+"t": "p",
+"runs": [
+[
+"2.1. Naf oluvchi 1-ilovada ko‘rsatilgan pul mablag‘larini Boshqaruvchining ishonchli boshqaruviga topshiradi, Boshqaruvchi esa ularni qimmatli qog‘ozlarga investitsiya qilib, Naf oluvchining manfaatlarini ko‘zlab, o‘z nomidan boshqarish, olingan daromadni Naf oluvchiga berish majburiyatini oladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"2.2. Ishonchli boshqaruv obyektlari faqat quyidagilar bo‘lishi mumkin: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) Naf oluvchi investitsiya qilish uchun boshqarishga bergan Investitsiya aktivlari (qimmatli qogʻozlar, pul mablagʻlari va qonunchilikka muvofiq investitsiya aktivlari deb eʼtirof etiladigan boshqa mol-mulklar); ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) Boshqaruvchi shartnoma bo‘yicha sotib olgan Investitsiya aktivlari; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) Boshqaruvchi shartnomani bajarish natijasida olgan pul mablag‘lari (dividend, foiz, sotuv tushumi) va qimmatli qog‘ozlar. ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"2.3. Faqat qonun ruxsat bergan va 2-ilovada nazarda tutilganda hollardagina kripto-aktivlar, bank omonatlari, qimmatbaho metallar va xalqaro qimmatbaho qog‘ozlar, Naf oluvchi manfaatida hamda likvidlik boshqaruvi uchun, Investitsiya aktivlari deb topilishi mumkin. ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"2.4. Aktivlarni ishonchli boshqaruvga berish Boshqaruvchiga mulk huquqini bermaydi. Qonun va Shartnoma doirasida Boshqaruvchi o‘z boshqaruviga qabul qilingan aktivlarga nisbatan mulkdorning vakolatlarini mustaqil va o‘z nomidan amalga oshiradi: dividend va obligatsiya bo‘yicha daromad olish, aksiyadorning shaxsiy nomulkiy huquqlari, qimmatli qog‘ozlarni sotish, garovga qo‘yish va ular bilan boshqa bitimlar tuzish — barchasi 6.4-bandagi cheklashlar va 2-ilovadagi investitsiya deklaratsiyasi doirasida.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"2.5. Qimmatli qog‘ozlarga investitsiya qilish uchun berilgan pul mablag‘larini sarflash qat’iy maqsadli: ulardan faqat qimmatli qog‘ozlarni Naf oluvchi mulki sifatida sotib olish uchun foydalaniladi yoki ular Naf oluvchiga mulkiy foyda sifatida o‘tkaziladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"2.6. Shartnoma bajarilishida Naf oluvchi mulkiga sotib olingan qimmatli qog‘ozlar mulkdor (vakolatli egasi) tomonidan berilgan paytdan ishonchli boshqaruv obyektiga aylanadi; buning uchun qo‘shimcha bitim talab qilinmaydi. Boshqaruvchi Naf oluvchi mulkiga olgan pul mablag‘lari ham ishonchli boshqaruv obyektiga kiritiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "3. Atamalar"
+},
+{
+"t": "p",
+"runs": [
+[
+"3.1. ",
+false
+],
+[
+"Hisob qiymati",
+true
+],
+[
+" — aktivlarning qonunchilikda belgilangan baholash qoidalari bo‘yicha (kotirovka, o‘rtacha narx, nominal va h.k.) hisobot sanasiga aniqlangan qiymati. U hisobotlarda, haq va qoplama hisobida ishlatiladi; Naf oluvchiga to‘lanadigan summa emas.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.2. ",
+false
+],
+[
+"Realizatsiya natijasi",
+true
+],
+[
+" — aktivlarni bozorda sotishdan haqiqatda olingan sof tushum: sotuv narxi minus brokerlik, birja, kliring, depozitariy, bank, soliq va boshqa bitim xarajatlari (bid-ask spredi sotuv narxida allaqachon aks etadi).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.3. ",
+false
+],
+[
+"Hisobot davri",
+true
+],
+[
+" — kalendar oy va kalendar chorak; ",
+false
+],
+[
+"hisobot yili",
+true
+],
+[
+" — kalendar yil.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.4. ",
+false
+],
+[
+"Investitsiya aktivlari",
+true
+],
+[
+" — qimmatli qogʻozlar, pul mablagʻlari va qonunchilikka muvofiq investitsiya aktivlari deb eʼtirof etiladigan boshqa mol-mulk.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.5. ",
+false
+],
+[
+"Chorak investitsiya natijasi",
+true
+],
+[
+" — chorak oxiridagi aktivlarning hisob qiymati, minus chorak boshidagi qiymat, minus chorakda kiritilgan mablag‘lar, plus chorakda Naf oluvchiga o‘tkazilgan summalar (haq, mukofot va soliqlar chiqarilmasdan oldin; dividend, foiz, sotuv va qayta baholash natijalari kiradi).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.6. ",
+false
+],
+[
+"Yillik foyda",
+true
+],
+[
+" — hisobot yili oxiridagi aktivlarning hisob qiymati (asosiy haq va xarajatlar chiqarilgan, mukofotgacha; 12-bo‘lim qoplamasi kiradi), minus yil boshidagi qiymat, minus kiritilgan mablag‘lar, plus Naf oluvchiga o‘tkazilgan summalar. ",
+false
+],
+[
+"Yillik daromadlilik",
+true
+],
+[
+" — yillik foydaning vaznli o‘rtacha kapitalga nisbati (foizda). Vaznli o‘rtacha kapital = yil boshidagi qiymat + kiritilgan mablag‘lar va minus o‘tkazilgan summalar, har biri qolgan kunlar ulushiga ko‘paytirilgan holda.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.7. ",
+false
+],
+[
+"Ulush",
+true
+],
+[
+" — [10]%: Boshqaruvchining foydadagi ulushi (mukofot, 11-bo‘lim) va u qoplaydigan zarar ulushi (12-bo‘lim) bir xil.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.8. ",
+false
+],
+[
+"Katta yechib olish",
+true
+],
+[
+" — chorak davomida Naf oluvchi yechib olgan va yechib olish uchun ariza bergan summalar jami chorak boshidagi hisob qiymatining 50% i va undan ko‘prog‘ini tashkil etishi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.9. ",
+false
+],
+[
+"O‘rtacha aktivlar",
+true
+],
+[
+" — chorak davomidagi kunlik hisob qiymatlarining o‘rtachasi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"3.10. ",
+false
+],
+[
+"Tobe shaxs",
+true
+],
+[
+" — qonunchilikda shunday e’tirof etilgan shaxslar, shu jumladan Boshqaruvchining ta’sischilari va u nazorat qiladigan yuridik shaxslar.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "4. Foyda oluvchi, daromadni to‘lash va aktivlarni oluvchi shaxs"
+},
+{
+"t": "p",
+"runs": [
+[
+"4.1. Ishonchli boshqaruvdan olinadigan foyda Naf oluvchiga tegishli.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"4.2. ",
+false
+],
+[
+"Daromadni to‘lash.",
+true
+],
+[
+" Boshqaruvchi har [chorak] oxirida olingan daromadni (dividend, foiz va realizatsiya qilingan foyda; asosiy haq, xarajat va soliqlar chiqarilgandan keyin) [●] ish kuni ichida Naf oluvchining bank hisobraqamiga [●] o‘tkazadi. Naf oluvchi yozma arizasi bilan daromadni qayta investitsiya qilishni tanlashi mumkin.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"4.3. Shartnoma to‘xtatilgan(bekor qilinganda, haqiqiy emas deb topilganda yoki tuzilmagan deb topilgan)da aktivlar realizatsiya natijasiga asosan Naf oluvchiga qaytariladi (15.4-band). Naf oluvchi vafot etgan taqdirda aktivlar qonunchilikka muvofiq huquqiy vorislarga topshiriladi (15.8-band).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "5. Investitsiya deklaratsiyasi"
+},
+{
+"t": "p",
+"runs": [
+[
+"5.1. Investitsiya deklaratsiyasi (2-ilova) Shartnomaning ajralmas qismi hisoblanib uning qoidalari Boshqaruvchi uchun Shartnomaning boshqa qoidalari bilan bir xil asosda majburiy. Shartnoma tuzish Naf oluvchining deklaratsiyada ko‘rsatilgan obyektlarga investitsiya qilishga roziligini bildiradi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"5.2. Deklaratsiyada kamida quyidagilar bo‘ladi: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) investitsiya maqsadi; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) pul mablag‘lari qo‘yilishi mumkin bo‘lgan aktivlar ro‘yxati; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) Shartnoma davomida rioya qilinadigan aktivlar tarkibi (turli turdagi va emitentdagi qimmatli qog‘ozlar nisbati, pul va qimmatli qog‘ozlar nisbati); ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"d) deklaratsiya qoidalarining amal qilish muddati.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"5.3. Deklaratsiyaning amal qilish muddati Shartnoma muddatiga teng yoki undan qisqa bo‘lishi mumkin. Muddat tugagach, tomonlar qo‘shimcha bitim bilan yangi deklaratsiya kiritadi, taraflardan biri o‘zgartirishni talab qilmasa, deklaratsiya Shartnomaning amal qilish muddatiga uzaytirilgan hisoblanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"5.4. Naf oluvchining amaldagi deklaratsiyaga o‘zgartirish kiritish talabi Boshqaruvchi uchun majburiy. Boshqaruvchi o‘zgartirishlarga rozi bo‘lmasa, ular Naf oluvchi tomonidan Shartnomaga ilova qilinadigan bir tomonlama dalolatnoma (bayonot) bilan rasmiylashtiriladi; bunda Boshqaruvchi talablarni bajarish natijasida yuzaga kelishi mumkin bo‘lgan salbiy mulkiy oqibatlar xavfi Naf oluvchi zimmasiga o‘tadi va 12-bo‘lim qoplamasi shu oqibatlarga nisbatan qo‘llanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"5.5. Boshqaruvchining deklaratsiyaga o‘zgartirish kiritish talabi tomonlarning qo‘shimcha bitimi bilan qondiriladi. Deklaratsiya tuzish qoidalari Istiqbolli loyihalar milliy agentligining normativ hujjatlariga muvofiq qo‘llanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "6. Boshqaruvchining huquq va majburiyatlari, faoliyatini cheklash"
+},
+{
+"t": "p",
+"runs": [
+[
+"6.1. Boshqaruvchi quyidagilarga majbur:",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) aktivlarni Naf oluvchining manfaatida, Shartnoma, deklaratsiya va qonunchilik doirasida, oqilona va sinchkovlik bilan boshqarishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) litsenziya talablariga va o‘z mablag‘lari talabiga (boshqariladigan aktivlarning o‘rtacha yillik qiymatidan belgilangan ulushda) doimiy rioya qilishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) 9-bo‘limga muvofiq aktivlarni ajratib saqlash va alohida hisob yuritishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"d) 6.4 va 6.5-bandlardagi cheklashlarga rioya qilishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"e) 10-bo‘limga muvofiq baholash va hisobotlarni o‘z vaqtida taqdim etishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"f) Naf oluvchi so‘raganda aktivlar, bitimlar va xarajatlar bo‘yicha hujjat nusxalarini 5 ish kuni ichida berishga;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"g) haq, xarajat, spred va realizatsiya xavflari haqida Naf oluvchini shartnoma tuzishdan oldin yozma ogohlantirishga (6-ilova);",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"h) 14-bo‘limdagi sug‘urta shartlarini bajarishga.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"6.2. Boshqaruvchi quyidagi huquqlarga ega: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) aktivlar bilan Shartnomada ruxsat etilgan bitimlarni o‘z nomidan tuzish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) taqdirlash pulini va xarajatlarning qoplanishini olish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) hisobot uchun zarur ma’lumotlarni Naf oluvchidan talab qilish.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"6.3. Boshqaruvchi aktivlarni o‘z majburiyatlari uchun garovga qo‘ya olmaydi va aktivlarga uning majburiyatlari bo‘yicha undiruv qaratilishi mumkin emas (9.1-band).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"6.4. Boshqaruvchining o‘z boshqaruvidagi aktivlar bilan bog‘liq quyidagi harakatlari taqiqlanadi:",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) o‘z boshqaruvidagi pul mablag‘lari hisobiga o‘z mulkidagi yoki o‘z muassislari mulkidagi qimmatli qog‘ozlarni sotib olish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) boshqaruvidagi qimmatli qog‘ozlarni o‘z mulkiga yoki o‘z muassislari mulkiga begonalashtirish (qonunchilikda yoki Shartnomada boshqacha belgilanmagan bo‘lsa);",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) bitimda bir vaqtda boshqa shaxs tomonida broker (vositachi, ishonchli vakil) sifatida ishtirok etish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"d) o‘zi va o‘z muassislari chiqargan qimmatli qog‘ozlarni pul mablag‘lari hisobiga sotib olish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"e) tugatilish jarayonidagi tashkilotlarning qimmatli qog‘ozlarini pul mablag‘lari hisobiga sotib olish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"f) o‘ziga tobe shaxslar chiqargan qimmatli qog‘ozlarni pul mablag‘lari hisobiga sotib olish va aktivlarni o‘ziga tobe shaxslarga joylashtirish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"g) boshqaruvidagi qimmatli qog‘ozlarni a), d), e) va f) bandlarda nazarda tutilgan qimmatli qog‘ozlarga almashtirish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"h) qimmatli qog‘ozlarni to‘lov muddatini 30 kalendar kundan ortiq kechiktiradigan yoki bo‘lib-bo‘lib to‘lashni nazarda tutuvchi shartnomalar bo‘yicha o‘zgaga berish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"i) qimmatli qog‘ozlarni o‘z majburiyatlari (Shartnomani bajarishdan kelib chiqadiganlardan tashqari) yoki uchinchi shaxslar majburiyatlari ta’minoti uchun garovga berish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"j) qimmatli qog‘ozlarni uchinchi shaxs depozit tasarrufchisi yoki oluvchisi etib belgilab saqlashga berish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"k) pul mablag‘larini uchinchi shaxslar foydasiga omonatga qo‘yish yoki ular tasarrufidagi hisobraqamga o‘tkazish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"l) pul mablag‘lari hisobiga to‘lov oluvchi uchinchi shaxslar bo‘lgan sug‘urta shartnomalari (sug‘urta polislari) sotib olish;",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"6.5. Boshqaruvchi Naf oluvchi bilan oldindan kelishmasdan, mol-mulkini ishonchli boshqarish shartnomalari tuzilgan ikkala tomonning (shu jumladan boshqa Naf oluvchining) manfaatlarini ifodalaydigan bitimlarni tuzishga haqli emas. Manfaatlar to‘qnashuvi yuzaga kelsa, Naf oluvchini 3 ish kuni ichida yozma xabardor qiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"6.6. Boshqaruvchi quyidagilarga kafolat beradi: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) amaldagi litsenziyaga ega bo‘lishga; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) litsenziya talablariga va o‘z mablag‘lari talabiga rioya qilishga; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) aktivlarni boshqarishga to‘sqinlik qiladigan taqiq yoki cheklov qonunchilikda nazarda tutilgan tartibda bartaraf qilishga. ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"Yuqoridagi holatlar o‘zgarsa, Naf oluvchini 3 ish kuni ichida xabardor qiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "7. Naf oluvchining huquq va majburiyatlari"
+},
+{
+"t": "p",
+"runs": [
+[
+"7.1. Naf oluvchi quyidagilarga majbur: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) pul mablag‘larini 8-bo‘limga muvofiq kiritish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) identifikatsiya hujjatlari va soliq ma’lumotlarini taqdim etish va ularning o‘zgarishi haqida 5 ish kuni ichida xabar berish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) taqdirlash pulini 11-bo‘limga muvofiq to‘lash; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"d) hisobotlarga e’tirozni 10.8-bandda belgilangan muddatda bildirish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"e) 6-ilovani imzolash.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"7.2. Naf oluvchi quyidagi huquqlarga ega: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) aktivlar va bitimlar to‘g‘risida axborot olish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) hisobotlar va qo‘shimcha qayta baholash talab qilish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"c) qo‘shimcha mablag‘ kiritish va yechib olish (8-bo‘lim); ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"d) deklaratsiyaga o‘zgartirish kiritishni talab qilish (5.4-band); ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"e) Shartnomani 15-bo‘limda belgilangan tartibda bekor qilish; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"f) Boshqaruvchi faoliyatiga shikoyat berish.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"7.3. Naf oluvchi quyidagilarni tasdiqlaydi: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"a) mablag‘lar qonuniy manbadan, o‘ziga tegishli va uchinchi shaxs manfaatida emasligini; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"b) Shartnoma shartlari, shu jumladan 8 va 12-bo‘limlar bilan tanishgan va ularga rozi ekanligini.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"7.4. Naf oluvchining bank o‘tkazmalari va shu kabi o‘z xarajatlari uning o‘z hisobidan amalga oshiriladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "8. Mablag‘larni kiritish va yechib olish"
+},
+{
+"t": "p",
+"runs": [
+[
+"8.1. ",
+false
+],
+[
+"Kiritish.",
+true
+],
+[
+" Naf oluvchi pul mablag‘larini 9.3-bandda ko‘rsatilgan alohida hisobraqamga naqd pulsiz o‘tkazadi; minimal summa — 10.000 so‘m. Qo‘shimcha kiritish ham shu tartibda amalga oshiriladi va Boshqaruvchi tomonidan pul tushgandan keyingi navbatdagi bank kunida hisobga olinadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.2. ",
+false
+],
+[
+"Yechib olish arizasi.",
+true
+],
+[
+" Naf oluvchi yechib olishni yozma yoki shaxsiy kabinet orqali ariza bilan so‘raydi; ariza 3 ish kuni ichida ko‘rib chiqiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.3. ",
+false
+],
+[
+"Yechib olish tartibi.",
+true
+],
+[
+" Yechib olinadigan summa avvalo pul qoldig‘idan beriladi (to‘lov 2 ish kuni ichida). Yechib olish uchun pul mablag‘lari yetmasa, Boshqaruvchi Investitsiya aktivlarini, Naf oluvchining talabiga asosan, deklaratsiyaga muvofiq, bozorda sotadi. [Bank omonati bo‘lsa, muddatidan oldin yechishdagi foiz yo‘qotilishi Naf oluvchi zimmasida.]",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.4. ",
+false
+],
+[
+"To‘lanadigan summa — realizatsiya natijasi.",
+true
+],
+[
+" Yechib olishda Naf oluvchiga hisob qiymati emas, aktivlarni sotishdan haqiqatda olingan sof tushum (3.2-band) to‘lanadi. Quyidagilar Naf oluvchi zimmasida: bozordagi spred, brokerlik va birja komissiyalari, depozitariy va kliring xarajatlari, soliqlar, sotish davomidagi narx o‘zgarishi va hisob qiymati bilan sotuv narxi o‘rtasidagi farq (slippage). Boshqaruvchi bu zararlar uchun javobgar emas, 16.1-banddagi hollar bundan mustasno.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.5. ",
+false
+],
+[
+"Sotish muddati.",
+true
+],
+[
+" Likvid qimmatli qog‘ozlar — [●] ish kuni ichida; kam likvidli va listingsiz qimmatli qog‘ozlar — [●] ish kunigacha, sotilgan sari. Sotuv natijalari to‘lovdan oldin Naf oluvchiga elektron shaklda taqdim etiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.6. ",
+false
+],
+[
+"90% cheklovi.",
+true
+],
+[
+" Naf oluvchi bir hisobot choragida yechib oladigan jami summa o‘sha chorakdagi o‘rtacha aktivlarning (3.8-band) 90%idan oshmasligi kerak; qolgan kamida 10% faqat Shartnomani 15-bo‘limga muvofiq bekor qilish orqali qaytariladi. Cheklov qismiy yechib olishga tegishli, 15.4-bandga emas.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.7. ",
+false
+],
+[
+"Boshqaruvchining likvidligi.",
+true
+],
+[
+" Barcha Naf oluvchilarning bir kalendar oyda yechib olish so‘rovlari jami boshqaruvdagi aktivlarning 20% qismidan oshsa, Boshqaruvchi so‘rovlarni kelib tushish tartibida yoki proporsional bajaradi va muddatni Naf oluvchiga xabar qilib 30 kungacha uzaytirishi mumkin. Bu holda Naf oluvchi kutish davridagi narx xavfini o‘z zimmasiga oladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.8. ",
+false
+],
+[
+"Katta yechib olish oqibati.",
+true
+],
+[
+" Naf oluvchi chorak davomida katta yechib olishni (3.7-band) so‘rasa, o‘sha chorakda ko‘rilgan investitsiya zarari to‘liq Naf oluvchi zimmasida qoladi va 12-bo‘lim qoplamasi to‘lanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.9. ",
+false
+],
+[
+"Qimmatli qog‘ozlarni natura ko‘rinishida topshirish.",
+true
+],
+[
+" Naf oluvchi so‘rasa, Boshqaruvchi qimmatli qog‘ozlarni sotmasdan Naf oluvchining depo hisobvarag‘iga o‘tkazishi mumkin, bunda depozitariy va o‘tkazish xarajatlari Naf oluvchi hisobidan qoplanadi. Qonunchilikda belgilangan cheklovlar bundan mustasno.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"8.10. Naf oluvchi yechib olishni so‘ragan paytdan to‘lov kunigacha bo‘lgan narx o‘zgarishi, shuningdek hisobotdagi qiymat va to‘lanadigan summa o‘rtasidagi farq Naf oluvchiga ma’lum va u bunga rozi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "9. Alohida hisob, balans va hisobvaraqlar"
+},
+{
+"t": "p",
+"runs": [
+[
+"9.1. Ishonchli boshqaruvga berilgan aktivlar Naf oluvchining boshqa mol-mulkidan, shuningdek Boshqaruvchining mol-mulki va o‘z investitsiya aktivlaridan ajratiladi; ularga Boshqaruvchining majburiyatlari bo‘yicha undiruv qaratilishi mumkin emas va to‘lovga qobiliyatsizlik holatida ular tanlov massasiga kiritilmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"9.2. Aktivlar Boshqaruvchida alohida balansda aks ettiriladi va ular bo‘yicha mustaqil hisob yuritiladi; balans har bir Naf oluvchi va (yoki) pul mablag‘lari hisobraqamini yuritishni nazarda tutuvchi har bir shartnoma uchun ochiladi va yuritiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"9.3. Ishonchli boshqaruv bilan bog‘liq hisob-kitoblar uchun alohida bank hisobraqami ochiladi. Naf oluvchi pul mablag‘lari uchun banklarda “boshqaruv muassisining ishonchli boshqaruvga berilgan pul mablag‘lari” deb belgilangan alohida hisobraqam(lar) ochiladi; unga faqat Nizomga muvofiq Boshqaruvchi bilan shartnoma tuzgan Naf oluvchilar mablag‘lari kiritiladi. Hisobraqam raqami: [●].",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"9.4. Boshqaruvchi pul mablag‘lari alohida hisobraqamga o‘tkazilganini, bank uni o‘tkazgandan keyingi navbatdagi bank kunidan kechiktirmay, o‘z hisobida aks ettiradi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"9.5. Jismoniy shaxs Naf oluvchi bilan hisob-kitoblar qonunchilikka muvofiq amalga oshiriladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "10. Baholash va hisobotlar"
+},
+{
+"t": "p",
+"runs": [
+[
+"10.1. Boshqaruvchi aktivlarning hisob qiymatini har chorakda, chorak tugaganidan keyingi kundan kechiktirmay baholaydi. Listingga kiritilgan va kotirovka qilinadigan qimmatli qog‘ozlar, listingsiz va davlat qimmatli qog‘ozlari hamda boshqa aktivlar qonunchilikda belgilangan qoidalar bo‘yicha baholanadi; baholash imkonsiz bo‘lsa, nominal qiymat qo‘llanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.2. Naf oluvchi talabi bilan aktivlar qiymati qo‘shimcha qayta baholanadi; natijalar 5 ish kuni ichida taqdim etiladi. Qayta baholash xarajati uni talab qilgan tarafning hisobidan amalga oshiriladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.3. ",
+false
+],
+[
+"Oylik hisobot.",
+true
+],
+[
+" Boshqaruvchi har oyning 10-sanasigacha oldingi oy bo‘yicha Naf oluvchining shaxsiy kabineti orqali quyidagilarni taqdim etadi: ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— oy boshidagi va oxiridagi hisob qiymati; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— kiritilgan va yechib olingan mablag‘lar; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— dividend, foiz, realizatsiya va qayta baholash natijalari; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— haq va xarajatlar; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— soliqlar; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— sof foyda yoki zarar (mablag‘ kiritish va yechishsiz);",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— portfel tarkibi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.4. ",
+false
+],
+[
+"Chorak hisoboti.",
+true
+],
+[
+" Har chorak tugaganidan keyin 10 ish kuni ichida:",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— portfel tarkibi va baholash usuli; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— hisob qiymati harakati; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— chorak investitsiya natijasi va 12-bo‘lim bo‘yicha qoplama hisob-kitobi; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— daromadlilik; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— tuzilgan bitimlar ro‘yxati; ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— asosiy haq va xarajatlar jamlanmasi (so‘mda va o‘rtacha aktivlarga nisbatan foizda); ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"— sug‘urta polisi holati.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.5. ",
+false
+],
+[
+"Yillik hisobot",
+true
+],
+[
+" yil yakunidan keyin 30 kun ichida beriladi: yillik foyda, yillik daromadlilik, mukofot hisob-kitobi. Soliq ma’lumotnomasi (dividend, foiz, realizatsiya daromadi, ushlab qolingan soliqlar) shu muddatda taqdim etiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.6. Davr ichida hisob qiymati 10% va undan ko‘proq kamaysa, Boshqaruvchi buni darhol Naf oluvchiga xabar qiladi. ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.7. Boshqaruvchi qonunchilikda belgilangan hisobotlarni vakolatli davlat organiga (Istiqbolli loyihalar milliy agentligiga) qonunchilikda nazarda tutilgan muddatlarda taqdim etadi, jumladan, har chorak tugaganidan keyin o‘z mablag‘lari va aktivlarning o‘rtacha yillik qiymati to‘g‘risidagi hisobotni.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"10.8. Naf oluvchi hisobotni olgan kundan 10 ish kuni ichida e’tiroz bildirmasa, hisobot tasdiqlangan hisoblanadi (aniq xatolar bundan mustasno).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "11. Taqdirlash puli va mukofot"
+},
+{
+"t": "p",
+"runs": [
+[
+"11.1. ",
+false
+],
+[
+"Asosiy taqdirlash puli",
+true
+],
+[
+" —o‘rtacha aktivlar qiymatining yillik 1,2 % qismini tashkil qilib, o‘rtacha aktivlar * 1,2% * kunlar / 365 hisoblash formulasi orqali hisoblanadi. Asosiy taqdirlash puli har chorak oxirida hisoblanadi va chorak hisoboti taqdim etilgandan keyin 5 ish kuni ichida Naf oluvchi aktivlaridan (avvalo pul qoldig‘idan, yetmasa aktivlarning bir qismini sotib) ushlab qolinadi. Asosiy taqdirlash puli investitsiya natijasidan qat’i nazar to‘lanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.2. ",
+false
+],
+[
+"Mukofot puli.",
+true
+],
+[
+" Hisobot yili uchun yillik daromadlilik 25 %dan oshsa, Boshqaruvchi yillik foydaning 10% qismi miqdorida mukofot oladi. Daromadlilik 25%dan oshmasa, mukofot to‘lanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.3. To‘liq bo‘lmagan hisobot yili (birinchi kiritish sanasidan 31-dekabrgacha yoki Shartnoma bekor qilingan sanagacha) uchun [25]% to‘siq kunlarga proporsional qo‘llanadi: [25]% × kunlar / [365].",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.4. Mukofot hisobot yili tugagach hisoblanadi va yillik hisobot bilan birga 10 ish kuni ichida Naf oluvchi aktivlaridan ushlab qolinadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.5. [Variant — pog‘ona himoyasi: mukofot Naf oluvchining sof daromadi [25]% to‘siqdan pastga tushmasligi uchun cheklanadi: mukofot = Ulush × yillik foyda va yillik foyda minus [25]% × vaznli o‘rtacha kapital summalaridan kichigi.] Namuna 5 (7-ilova).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.6. Aktivlarni boshqarish bilan bog‘liq xarajatlar (brokerlik, birja, kliring, depozitariy va saqlash, bank, audit, mustaqil baholash) Naf oluvchi aktivlari hisobidan qoplanadi va hisobotlarda alohida ko‘rsatiladi (3-ilova). Sug‘urta mukofoti Naf oluvchiga yuklanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.7. Asosiy taqdirlash puli yoki mukofot stavkasi o‘zgartirilsa, Boshqaruvchi buni kamida 30 kun oldin yozma xabar qiladi; Naf oluvchi rozi bo‘lmasa, o‘zgartirish kuchga kirguncha Shartnomani 15.2-bandga muvofiq bekor qilishi mumkin.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"11.8. Haqlarning summasi va yillik ekvivalenti (jami xarajat koeffitsienti) chorak hisobotida ko‘rsatiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "12. Investitsiya zararini har chorakda ulushli qoplash"
+},
+{
+"t": "p",
+"runs": [
+[
+"12.1. ",
+false
+],
+[
+"Prinsip.",
+true
+],
+[
+" Boshqaruvchi har chorak investitsiya zararining Ulush (3.6-band) miqdorini o‘z mablag‘idan qoplaydi, qolgan qismi Naf oluvchi zimmasida. Boshqaruvchining zarardagi ulushi uning foydadagi ulushi (11.2) bilan teng — [10]%.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.2. ",
+false
+],
+[
+"Hisoblash.",
+true
+],
+[
+" Chorak investitsiya natijasi (3.4-band) manfiy bo‘lsa, qoplama = Ulush × chorak zarari. Har chorak mustaqil hisoblanadi: zarar keyingi choraklarga ko‘chirilmaydi va keyingi chorak foydasi bilan hisobga olinmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.3. ",
+false
+],
+[
+"To‘lash.",
+true
+],
+[
+" Qoplama chorak hisoboti taqdim etilgandan keyin [10] ish kuni ichida Boshqaruvchining o‘z mablag‘idan Naf oluvchining ishonchli boshqaruv hisobraqamiga o‘tkaziladi. U portfelga kiritiladi va yillik foydani hisoblashda daromad sifatida hisobga olinadi (3.5-band); Naf oluvchi kiritgan mablag‘ hisoblanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.4. ",
+false
+],
+[
+"Qoplama to‘lanmaydigan hollar:",
+true
+],
+[
+" a) chorakda katta yechib olish bo‘lgan (8.8-band); b) Naf oluvchi 5.4-bandga muvofiq deklaratsiyaga o‘zgartirish kiritgan va zarar shu oqibat bo‘lsa; c) Naf oluvchi Shartnomani buzgan; d) zarar Boshqaruvchining aybisiz o‘tib bo‘lmaydigan kuch holati oqibatida yuzaga kelgan va uning qoplanishi 12.5-band chegarasidan oshadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.5. ",
+false
+],
+[
+"Chegaralar.",
+true
+],
+[
+" a) Qoplama faqat Boshqaruvchining o‘z mablag‘lari qonunchilikda talab qilinadigan miqdordan [●]% ortiq bo‘lgan qismidan to‘lanadi; yetmasa, barcha Naf oluvchilar bo‘yicha qoplamalar proporsional kamaytiriladi va Naf oluvchi xabardor qilinadi. b) Bir hisobot yilida Naf oluvchi bo‘yicha jami qoplama o‘sha yilgi asosiy taqdirlash pulining 100%idan oshmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.6. Qoplama daromad yoki asosiy summa kafolati emas; Boshqaruvchi qolgan zararga javob bermaydi (16.2-band).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.7. Qoplama bo‘yicha soliq oqibatlari: [●] (13.4-band).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.8. Hisob-kitob namunalari 7-ilovada keltirilgan.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"12.9. Qoplama Boshqaruvchining aybli harakatlari uchun javobgarligini kamaytirmaydi; aybli zarar uchun 16.1-band qo‘llanadi va olingan qoplama shu zarar summasidan ayriladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "13. Soliqlar"
+},
+{
+"t": "p",
+"runs": [
+[
+"13.1. Shartnoma bo‘yicha soliq majburiyatlari qonunchilikda belgilangan tartibda bajariladi. Boshqaruvchi soliq solish obyektlarini boshqa faoliyatidan alohida, har bir Shartnoma kesimida yuritadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"13.2. Boshqaruvchining Shartnoma bo‘yicha oladigan taqdirlash puli va mukofoti uning daromadi hisoblanadi va qonunchilikka muvofiq soliqqa tortiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"13.3. Naf oluvchining aktivlardan olgan daromadlari (dividend, foiz, realizatsiya foydasi) bo‘yicha soliqlar Boshqaruvchi soliq agenti sifatida ushlab qoladi va to‘laydi. Bunda vakolatli organ yoki Bank tomonidan soliq ushlab qolingan hollar mustasno. Boshqaruvchi 10.5-bandga muvofiq soliq ma’lumotnomasini beradi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"13.4. 12-bo‘lim qoplamasining Naf oluvchi uchun soliq rejimi: [buxgalter bilan tasdiqlang].",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "14. Zararlarni sug‘urtalash tartibi"
+},
+{
+"t": "p",
+"runs": [
+[
+"14.1. ",
+false
+],
+[
+"Maqsad va qamrov.",
+true
+],
+[
+" Sug‘urta Boshqaruvchining faoliyati natijasida Naf oluvchi ko‘rishi mumkin bo‘lgan zararlarni (aybli harakat, xodimlar xatosi, shartnoma yoki deklaratsiya cheklashlarini buzish) qoplashni ta’minlash uchun. Bozor xavfi (narx pasayishi, daromadning kafolatlanmasligi), realizatsiya xarajatlari va 12-bo‘limdagi ulushli qoplama sug‘urta qamroviga kirmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.2. ",
+false
+],
+[
+"Sug‘urta turlari.",
+true
+],
+[
+" Boshqaruvchi Shartnoma muddati davomida o‘z hisobidan quyidagilarni sug‘urtalaydi: a) kasbiy fuqarolik javobgarligi; b) [ixtiyoriy: operatsion xavflar — firibgarlik, hujjatlarni soxtalashtirish, xodimlarning g‘ayriqonuniy harakatlari, kiber hodisalar].",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.3. ",
+false
+],
+[
+"Sug‘urtalovchi.",
+true
+],
+[
+" Qonunchilikka muvofiq litsenziyaga ega, to‘lov qobiliyatli, Boshqaruvchi bilan tobe bo‘lmagan sug‘urta tashkiloti; Naf oluvchiga xabar qilinadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.4. ",
+false
+],
+[
+"Shartlar.",
+true
+],
+[
+" Minimal sug‘urta summasi: [bir hodisa uchun ●; yil jami ●]; franshiza [●] Boshqaruvchi hisobidan. Polis Shartnoma muddati davomida uzluksiz amal qiladi; polis nusxasi Naf oluvchiga so‘rov bo‘yicha [10] ish kuni ichida beriladi. Mukofot Boshqaruvchining o‘z mablag‘idan to‘lanadi; aktivlar hisobidan to‘lanmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.5. ",
+false
+],
+[
+"To‘lovni oluvchi.",
+true
+],
+[
+" Sug‘urta to‘lovi Naf oluvchiga yoki zarar aktivlarga yetkazilgan bo‘lsa, ishonchli boshqaruv hisobraqamiga o‘tkaziladi. Uchinchi shaxs foydasiga polis aktivlar hisobidan sotib olinmaydi (6.4-band, «l» kichik band).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.6. ",
+false
+],
+[
+"Xabar berish.",
+true
+],
+[
+" Zarar yoki sug‘urta hodisasi aniqlangan tomon boshqasini [3] ish kuni ichida yozma xabardor qiladi. Boshqaruvchi sug‘urtalovchiga polisda belgilangan muddatda xabar yuboradi va nusxasini Naf oluvchiga beradi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.7. ",
+false
+],
+[
+"Zararni aniqlash va undirish tartibi.",
+true
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"Boshqaruvchi [5] ish kuni ichida zarar to‘g‘risida yozma ma’lumotnoma tuzadi: hodisa sanasi, sababi, zarar miqdori hisob-kitobi, bitim va hisobot hujjatlari, depozitariy va bank ko‘chirmalari.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Naf oluvchi ma’lumotnomani [5] ish kuni ichida ko‘rib chiqadi; kelishmovchilik bo‘lsa, zarar miqdori mustaqil baholovchi bilan aniqlanadi (xarajat aybdor tomon hisobidan).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Boshqaruvchi sug‘urtalovchiga to‘lov talabini [10] ish kuni ichida taqdim etadi; Naf oluvchi hujjatlar bilan yordam beradi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Sug‘urta to‘lovi kelib tushgach [5] ish kuni ichida 14.5-bandda ko‘rsatilgan hisobraqamga o‘tkaziladi va hisobotda aks ettiriladi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Sug‘urta to‘lovi zararni to‘liq qoplamasa, qoldiq (franshiza ham) Boshqaruvchining aybi bo‘lsa, u tomonidan [30] kun ichida qoplanadi (16.1-band).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Sug‘urtalovchi rad etsa yoki to‘lovni kechiktirsa, Boshqaruvchi Naf oluvchiga sababini yozma xabar qiladi; Naf oluvchining zararni undirish huquqi saqlanadi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Sug‘urtalovchining regress (subrogatsiya) huquqi qonunchilikka muvofiq o‘tadi va Naf oluvchining haqlarini kamaytirmaydi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"14.8. Sug‘urta Boshqaruvchining javobgarligini bekor qilmaydi va 12-bo‘lim qoplamasini almashtirmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"14.9. Polis bekor qilinsa, o‘zgartirilsa yoki muddati tugasa, Boshqaruvchi buni [3] ish kuni ichida Naf oluvchiga xabar qiladi va [10] ish kuni ichida yangi polis taqdim etadi. Muddatida taqdim etilmasa, Boshqaruvchi yangi bitimlar tuzishdan tiyiladi va Naf oluvchi Shartnomani 15.2-bandga muvofiq bekor qilishi mumkin.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "15. Shartnoma muddati va bekor qilish"
+},
+{
+"t": "p",
+"runs": [
+[
+"15.1. Shartnoma imzolangan va Naf oluvchi birinchi mablag‘ni 9.3-bandda ko‘rsatilgan hisobraqamga o‘tkazgan kundan kuchga kiradi va noaniq muddatga tuziladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.2. Har bir tomon Shartnomani kamida 2 (ikki) oy oldin yozma xabar berib bekor qilishi mumkin. Xabar boshqa tomonga [shaxsiy kabinet / pochta / elektron pochta] orqali yuboriladi va yetkazilgan kundan hisoblanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.3. Xabar muddati davomida Boshqaruvchi yangi mablag‘larni qabul qilmaydi, aktivlarni 8-bo‘limga muvofiq sotishga tayyorlaydi; Naf oluvchi xabar muddati davomida ham qismiy yechib olishlar (8.6-band) va 8.8-banddagi oqibatlar qo‘llanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.4. Shartnoma bekor bo‘lganda Boshqaruvchi [10] ish kuni ichida yakuniy hisobot tayyorlaydi, aktivlarni sotadi va realizatsiya natijasini (3.2-band) Naf oluvchining hisobraqamiga o‘tkazadi; hisob-kitoblar yakunlanadi. [Kam likvidli aktivlar sotilgan sari to‘lanadi.] Shartnoma bekor bo‘lishi sabab katta yechib olish (3.7-band) hisoblanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.5. Ikki tomon kelishuvi bilan Shartnoma istalgan vaqtda bekor qilinishi mumkin.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.6. [Naf oluvchi identifikatsiya yoki AML talablarini bajarmasa yoki noto‘g‘ri ma’lumot bersa, Boshqaruvchi Shartnomani [10] kunlik xabar bilan bekor qilishga haqli.]",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.7. Boshqaruvchi ixtiyoriy qayta tashkil etilishi yoki tugatilishi haqida Naf oluvchiga tartib boshlanishidan kamida 3 oy oldin yozma xabar beradi. Litsenziya to‘xtatilsa yoki bekor qilinsa, Boshqaruvchi darhol Naf oluvchini xabardor qiladi, vakolatli organ qo‘ygan taqiqlarga rioya qiladi va aktivlarni qonunchilikda belgilangan tartibda topshirishni ta’minlaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"15.8. Naf oluvchi vafot etgan taqdirda Shartnoma bo‘yicha aktivlar qonunchilikka muvofiq huquqiy vorislarga o‘tkaziladi; vorislar hujjat taqdim etgunga qadar Boshqaruvchi yangi investitsiyalar qilmaydi va aktivlarni deklaratsiya doirasida saqlaydi. ",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "16. Javobgarlik va xavflar"
+},
+{
+"t": "p",
+"runs": [
+[
+"16.1. Boshqaruvchi Shartnomani buzganligi, qonunchilikda yoki 6.4-bandda taqiqlangan harakatlarni sodir etganligi natijasida yetkazilgan zararni qonunchilikka muvofiq qoplaydi, agar zarar o‘tib bo‘lmaydigan kuch holatidan kelib chiqqanini isbotlamasa. [Yurist: Fuqarolik kodeksidagi javobgarlik normalarini, jumladan boy berilgan foyda masalasini tekshiring.]",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"16.2. Boshqaruvchi deklaratsiya va Shartnoma doirasida harakat qilgan bo‘lsa, qimmatli qog‘ozlar bozori konyunkturasidan kelib chiqadigan xavf (narx pasayishi, daromadning bo‘lmasligi), shuningdek aktivlarni sotishdagi spred, komissiya va narx farqi (8.4-band) uchun javob bermaydi; 12-bo‘limdagi ulushli qoplama bundan mustasno. Boshqaruvchi muayyan daromad yoki asosiy summa kafolatini bermaydi. Naf oluvchi bu haqda 6-ilovada ogohlantirilgan.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"16.3. Naf oluvchi taqdim etgan ma’lumotlarning to‘g‘riligi va mablag‘larning qonuniy kelib chiqishi uchun javobgar.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"16.4. Hisobotlarni kechiktirish yoki to‘lovlarni muddatida o‘tkazmaslik uchun penya: [kechiktirilgan kun uchun [0,●]%, summaning [●]% dan oshmagan holda].",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"16.5. ",
+false
+],
+[
+"O‘tib bo‘lmaydigan kuch holati.",
+true
+],
+[
+" Tomon favqulodda va oldini olib bo‘lmaydigan holatlar (jumladan, bozor va depozitariy faoliyatining davlat qarori bilan to‘xtatilishi) tufayli majburiyatini bajara olmasa, javobgar bo‘lmaydi, agar holat haqida [5] ish kuni ichida xabar bersa va uni tasdiqlovchi hujjat taqdim etsa. Holat [30] kundan ortiq davom etsa, har bir tomon Shartnomani bekor qilishi mumkin.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "17. Maxfiylik, shaxsiy ma’lumotlar va jinoiy daromadlarga qarshi kurash"
+},
+{
+"t": "p",
+"runs": [
+[
+"17.1. Tomonlar Shartnoma bo‘yicha maxfiy ma’lumotlarni qonunchilikda nazarda tutilgan hollardan tashqari uchinchi shaxslarga oshkor qilmaydi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"17.2. Boshqaruvchi Naf oluvchining shaxsga doir ma’lumotlarini (F.I.Sh., JShShIR, pasport, aloqa ma’lumotlari, hisob va operatsiyalari) uchinchi shaxslarga faqat sudning yoki huquqni muhofaza qiluvchi organning qonunchilikda belgilangan tartibda rasmiylashtirilgan hujjati (ajrim, qaror, so‘rovnoma) asosida taqdim etadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"17.3. 17.2-band quyidagilarni cheklamaydi: a) qonunchilikda to‘g‘ridan-to‘g‘ri Boshqaruvchi zimmasiga yuklangan majburiy axborot (vakolatli davlat organiga hisobot, soliq, jinoiy daromadlarni legallashtirishga qarshi kurash bo‘yicha shubhali operatsiyalar to‘g‘risida xabar); b) Shartnomani bajarish uchun zarur bo‘lgan minimal ma’lumotlarni broker, depozitariy va bankka berish — Naf oluvchi shu bandda bunga rozilik bildiradi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"17.4. Boshqaruvchi jinoiy faoliyatdan olingan daromadlarni legallashtirishga va terrorizmni moliyalashtirishga qarshi kurash qonunchiligi bo‘yicha Naf oluvchini identifikatsiya qilish, mablag‘lar manbasini aniqlash va shubhali operatsiyalar haqida vakolatli organga xabar berish majburiyatiga ega; Naf oluvchi zarur hujjatlarni taqdim etadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"17.5. Shaxsiy ma’lumotlar qonunchilikka muvofiq qayta ishlanadi va saqlanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "18. Nizolarni hal qilish"
+},
+{
+"t": "p",
+"runs": [
+[
+"18.1. Nizolar muzokaralar orqali hal etiladi; Naf oluvchining yozma shikoyati 15 kun ichida ko‘rib chiqiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"18.2. Kelishuv bo‘lmasa, nizo qonunchilikda belgilangan tartibda Boshqaruvchi joylashgan hududdagi sud tomonidan hal etiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "19. Yakuniy qoidalar"
+},
+{
+"t": "p",
+"runs": [
+[
+"19.1. Shartnoma o‘zbek tilida yoki Naf oluvchining talabiga binoan rus yoki ingliz tilida yagona QR bilan tasdiqlangan elektron hujjat shaklida tuziladi. Hujjat Naf oluvchining shaxsiy kabinetida hamda Boshqaruvchining ma’lumotlar bazasida saqlanadi. Shartnoma matning o’zgartirilishi yoki yo’qolishi oqibatida kelib chiqadigan zararlar uchun Boshqaruvchi javobgardir.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"19.2. Yozishmalar shaxsiy kabinet, elektron pochta yoki xat almashish orqali ham amalga oshirilishi mumkin. Elektron raqamli imzo yoki muhr bilan tasdiqlangan hujjatlar yozma hujjatga tenglashtiriladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"19.3. Shartnomada nazarda tutilmagan masalalar qonunchilikka muvofiq hal etiladi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"19.4. Ilovalar Shartnomaning ajralmas qismi: 1-ilova (Naf oluvchi ma’lumotlari va boshlang‘ich kiritish), 2-ilova (Investitsiya deklaratsiyasi), 3-ilova (Haq, mukofot va xarajatlar), 4-ilova (Hisobotlar va muddatlar), 5-ilova (Sug‘urta shartlari), 6-ilova (Xavflar haqida ogohlantirish), 7-ilova (Hisoblash namunalari).",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "20. Tomonlarning rekvizitlari va imzolari"
+},
+{
+"t": "tbl",
+"i": 1,
+"rows": [
+[
+"",
+"Boshqaruvchi",
+"Naf oluvchi"
+],
+[
+"Nomi / F.I.Sh.:",
+"“BARLOS” AJ",
+"[●]"
+],
+[
+"STIR / JShShIR:",
+"[●]",
+"[●]"
+],
+[
+"Pasport:",
+"—",
+"[●]"
+],
+[
+"Manzil:",
+"Buxoro viloyati, Jondor tumani, “Xumin” MFY, Qipchoq qishlog‘I, 21-uy",
+"[●]"
+],
+[
+"Bank hisobvarag‘i (to‘lovlar uchun)",
+"[●]",
+"[●]"
+],
+[
+"Telefon / e-pochta",
+"+998 93 671-13-11\neldoristamov381@gmail.com",
+"[●]"
+],
+[
+"Imzo, F.I.Sh.",
+"[imzo]",
+"[imzo]"
+],
+[
+"M.O‘.",
+"",
+""
+]
+]
+},
+{
+"t": "h2",
+"text": "1-ilova. Naf oluvchi ma’lumotlari va boshlang‘ich kiritish"
+},
+{
+"t": "tbl",
+"i": 2,
+"rows": [
+[
+"Parametr",
+"Qiymat"
+],
+[
+"Naf oluvchi F.I.Sh., JShShIR",
+"[●]"
+],
+[
+"Daromad va to‘lovlar uchun hisobraqam / karta",
+"[●]"
+],
+[
+"Boshlang‘ich kiritiladigan summa (so‘m)",
+"[●]"
+],
+[
+"Kiritish sanasi va to‘lov topshiriqnomasi №",
+"[kk.oo.yyyy], [●]"
+],
+[
+"Foyda oluvchi",
+"Naf oluvchining o‘zi"
+],
+[
+"Daromadni to‘lash usuli",
+"[chorakda to‘lanadi / qayta investitsiya qilinadi]"
+]
+]
+},
+{
+"t": "p",
+"runs": [
+[
+"Naf oluvchi pul mablag‘lari «ishonchli boshqaruvga berilgan pul mablag‘lari» hisobraqamiga o‘tkazilgan paytdan Shartnoma bo‘yicha aktivlar kiritilgan hisoblanadi.",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "2-ilova. Investitsiya deklaratsiyasi"
+},
+{
+"t": "p",
+"runs": [
+[
+"Nizom 189 ning 17-bandiga muvofiq:",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"Ishonchli boshqaruv maqsadi: [Naf oluvchi pul mablag‘laridan eng yuqori tijorat samaradorligiga erishish / boshqa aniq maqsad].",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Pul mablag‘lari qo‘yilishi mumkin bo‘lgan aktivlar: [davlat obligatsiyalari; korporativ obligatsiyalar; listingdagi aksiyalar; investitsiya fondlari paylari / ETF; pul qoldig‘i]. [Kripto-aktivlar va bank omonatlari — faqat qonun ruxsat bergan hollarda va 2.3-banddagi tasdiqdan keyin.]",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Aktivlar tarkibi (Shartnoma davomida rioya qilinadi): [davlat obligatsiyalari — ●% gacha; korporativ obligatsiyalar — ●% gacha; listingdagi aksiyalar — ●% gacha; fond paylari — ●% gacha; pul qoldig‘i (likvidlik zaxirasi) — kamida ●%].",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Bitta emitent limiti: portfelning [●]% idan oshmaydi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Valyuta: [faqat so‘m / valyuta ekspozitsiyasi ●% gacha].",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Qo‘shimcha taqiqlar (6.4-bandga qo‘shimcha): [●].",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Bazaviy ko‘rsatkich: [●].",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Deklaratsiya qoidalarining amal qilish muddati: [kk.oo.yyyy gacha] (keyin 5.3-bandga muvofiq uzaytiriladi).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "h2",
+"text": "3-ilova. Haq, mukofot va xarajatlar"
+},
+{
+"t": "tbl",
+"i": 3,
+"rows": [
+[
+"Turi",
+"Stavka",
+"Baza",
+"Hisoblash",
+"Ushlab qolish"
+],
+[
+"Asosiy taqdirlash puli",
+"[2]% yiliga",
+"O‘rtacha aktivlar",
+"O‘rtacha aktivlar × [2]% × kunlar / [365]",
+"Har chorak, hisobotdan keyin [5] ish kuni"
+],
+[
+"Mukofot puli",
+"Yillik foydaning [10]% i",
+"Yillik foyda; yillik daromadlilik [25]% dan oshsa",
+"3.5 va 11.2–11.3-bandlar",
+"Yillik hisobot bilan, [10] ish kuni"
+],
+[
+"Saqlash / depozitariy",
+"[●]% yiliga yoki haqiqiy",
+"[●]",
+"[●]",
+"Aktivlar hisobidan"
+],
+[
+"Brokerlik, birja, kliring",
+"Haqiqiy",
+"—",
+"Hujjat bilan",
+"Aktivlar hisobidan"
+],
+[
+"Audit, mustaqil baholash",
+"Haqiqiy",
+"—",
+"Hujjat bilan",
+"Aktivlar hisobidan"
+],
+[
+"Sug‘urta mukofoti",
+"—",
+"—",
+"—",
+"Naf oluvchiga yuklanmaydi"
+]
+]
+},
+{
+"t": "h2",
+"text": "4-ilova. Hisobotlar ro‘yxati va muddatlari"
+},
+{
+"t": "tbl",
+"i": 4,
+"rows": [
+[
+"Hisobot",
+"Davr",
+"Muddat",
+"Shakl"
+],
+[
+"Oylik hisobot",
+"Oy",
+"Keyingi oyning [10]-sanasigacha",
+"Shaxsiy kabinet / elektron pochta"
+],
+[
+"Chorak hisoboti (12-bo‘lim hisob-kitobi bilan)",
+"Chorak",
+"Chorak tugaganidan keyin [10] ish kuni",
+"Elektron"
+],
+[
+"Yillik hisobot (mukofot hisob-kitobi) va soliq ma’lumotnomasi",
+"Yil",
+"Yil tugaganidan keyin [30] kun",
+"Elektron / qog‘oz"
+],
+[
+"Baholash natijalari",
+"Chorak",
+"Chorak tugaganidan keyingi kundan kechiktirmay baholanadi",
+"Elektron"
+],
+[
+"Yechib olish natijasi (realizatsiya hisobi)",
+"So‘rov bo‘yicha",
+"To‘lovdan oldin",
+"Elektron"
+],
+[
+"Sug‘urta polisi holati",
+"Chorak va yangilanishda",
+"Chorak hisobotida",
+"Elektron"
+]
+]
+},
+{
+"t": "h2",
+"text": "5-ilova. Sug‘urta shartlari"
+},
+{
+"t": "tbl",
+"i": 5,
+"rows": [
+[
+"Parametr",
+"Qiymat"
+],
+[
+"Sug‘urta turi",
+"Kasbiy fuqarolik javobgarligi; [operatsion xavflar — ixtiyoriy]"
+],
+[
+"Sug‘urtalovchi",
+"[nomi, litsenziya №]"
+],
+[
+"Polis № va muddati",
+"[●], [kk.oo.yyyy dan kk.oo.yyyy gacha]"
+],
+[
+"Sug‘urta summasi (bir hodisa / yil jami)",
+"[●] / [●] so‘m"
+],
+[
+"Franshiza",
+"[●] so‘m (Boshqaruvchi hisobidan)"
+],
+[
+"Mukofot to‘lovchisi",
+"Boshqaruvchi"
+],
+[
+"To‘lovni oluvchi",
+"Naf oluvchi yoki ishonchli boshqaruv hisobraqami: [●]"
+],
+[
+"Qamrovga kirmaydigan xavflar",
+"Bozor xavfi, realizatsiya xarajatlari, 12-bo‘lim qoplamasi, daromad kafolati, [●]"
+]
+]
+},
+{
+"t": "h2",
+"text": "6-ilova. Xavflar haqida ogohlantirish (Naf oluvchi imzolaydi)"
+},
+{
+"t": "p",
+"runs": [
+[
+"Naf oluvchi quyidagilar bilan tanishganini va ularni tushunganini tasdiqlaydi:",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "p",
+"runs": [
+[
+"Investitsiya natijasida kiritilgan mablag‘ning bir qismi yoki hammasi yo‘qolishi mumkin; daromad va asosiy summa kafolatlanmaydi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Boshqaruvchi chorak zararining faqat [10]% ini, 12-bo‘limdagi shartlar va chegaralar doirasida qoplaydi; qolgan qismi Naf oluvchi zimmasida.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Chorak davomida kiritilgan mablag‘ning 50% va undan ko‘prog‘i yechib olinsa, o‘sha chorak zarari to‘liq Naf oluvchi zimmasida qoladi (8.8-band).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Bir chorakda o‘rtacha aktivlarning 90% idan ko‘prog‘ini yechib olish mumkin emas; qolgan qismi faqat Shartnomani bekor qilish bilan (2 oy oldin xabar berib) qaytariladi (8.6, 15.2-bandlar).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Yechib olishda aktivlar bozorda sotiladi: spred, komissiya, soliq va sotish davomidagi narx o‘zgarishi Naf oluvchi zimmasida; to‘lanadigan summa hisobotdagi hisob qiymatidan past bo‘lishi mumkin (8.4-band).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Kam likvidli aktivlarni sotish uzoq vaqt olishi mumkin va barcha Naf oluvchilarning yechib olish so‘rovlari katta bo‘lsa, to‘lov [30] kungacha kechikishi mumkin (8.5, 8.7-bandlar).",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Asosiy taqdirlash puli investitsiya natijasidan qat’i nazar to‘lanadi; mukofot yillik daromadlilik [25]% dan oshganda hisoblanadi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Soliqlar va xarajatlar sof daromadni kamaytiradi.",
+false
+]
+],
+"bullet": true
+},
+{
+"t": "p",
+"runs": [
+[
+"Naf oluvchi F.I.Sh.: [●]   Sana: [kk.oo.yyyy]   Imzo: [imzo]",
+false
+]
+],
+"bullet": false
+},
+{
+"t": "h2",
+"text": "7-ilova. Hisoblash namunalari (so‘mda; Ulush 10%, to‘siq 25%)"
+},
+{
+"t": "tbl",
+"i": 6,
+"rows": [
+[
+"Namuna",
+"Dastlabki ma’lumot",
+"Hisob",
+"Natija"
+],
+[
+"1. Zararli chorak",
+"Chorak boshida 100 000 000; oxirida 92 000 000; kiritish/yechish yo‘q",
+"Zarar 8 000 000; qoplama = 10% × 8 000 000",
+"Boshqaruvchi 800 000 to‘laydi; Naf oluvchi zarari 7 200 000; portfel qiymati 92 800 000 (asosiy haq alohida)"
+],
+[
+"2. Katta yechib olish",
+"Chorak boshida 100 000 000; chorakda 60 000 000 yechilgan (60% ≥ 50%); chorak zarari 8 000 000",
+"8.8-band",
+"Qoplama 0; zarar to‘liq Naf oluvchida"
+],
+[
+"3. Foydali yil",
+"Yil boshida 100 000 000; oxirida 130 000 000 (haq va xarajatlar chiqarilgan, mukofotgacha); kiritish/yechish yo‘q",
+"Daromadlilik 30% > 25%; mukofot = 10% × 30 000 000",
+"Mukofot 3 000 000; Naf oluvchi sof foydasi 27 000 000 (27%)"
+],
+[
+"4. To‘siqdan past",
+"Yillik foyda 24 000 000 (24%)",
+"24% < 25%",
+"Mukofot 0"
+],
+[
+"5. Pog‘ona effekti",
+"Yillik foyda 26 000 000 (26%)",
+"26% > 25% → mukofot 10% × 26 000 000",
+"Mukofot 2 600 000; Naf oluvchi sof foydasi 23 400 000 (23,4% < 25%). 11.5 varianti bilan: mukofot = eng kichigi (2 600 000; 26 000 000 − 25 000 000 = 1 000 000) = 1 000 000; Naf oluvchi 25 000 000"
+],
+[
+"6. Ulushlar tengligi",
+"Ulush [10]%",
+"Foydada 10% (mukofot), zararda 10% (qoplama)",
+"Ikkalasi teng; farq faqat shartda: mukofot yillik 25% to‘siqdan keyin, qoplama har chorak zararida"
+]
+]
+}
+]

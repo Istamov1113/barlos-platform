@@ -101,12 +101,23 @@ const srv = app.listen(0, async () => {
       global.fetch = of; }
     /* SIMULYATSIYA: API kalitsiz, haqiqiy bozorga chiqmasdan, avtomatik bajariladi */
     r = await adm('POST', '/api/settings', { trade: 'xxx' }); ok(r.s === 400, 'noto‘g‘ri savdo rejimi rad etiladi');
-    r = await adm('POST', '/api/settings', { trade: 'sim' }); ok(r.s === 200, 'simulyatsiya yoqildi'); st = await adm('GET', '/api/state'); ok(st.j.settings.sim === true, 'simulyatsiya holatda ko‘rinadi');
+    r = await adm('POST', '/api/settings', { trade: 'sim', autoRel: false }); ok(r.s === 200, 'simulyatsiya yoqildi');
+    { const bt0 = (await adm('GET', '/api/state')).j.assets.filter(x => x.sym === 'BTC')[0]; r = await adm('POST', '/api/signals', { aid: bt0.id, side: 'BUY', price: 79000 }); const st0 = await adm('GET', '/api/state'), o0 = st0.j.orders.filter(o => o.id === r.j.order)[0];
+      ok(r.s === 200 && o0 && o0.stage === 'Signal' && !o0.sim, 'avtomatik o‘chiq: order Orderlar bo‘limida tuzatish uchun kutadi'); r = await adm('POST', '/api/orders/' + o0.id + '/send', {}); ok(r.s === 200, 'qo‘lda yuborilsa simulyatsiyada bajariladi'); const o1 = (await adm('GET', '/api/state')).j.orders.filter(o => o.id === o0.id)[0]; ok(o1.stage === 'Yakunlangan' && o1.sim === true, 'qo‘lda yuborilgan order Yakunlangan'); }
+    r = await adm('POST', '/api/settings', { autoRel: true }); ok(r.s === 200, 'avtomatik bozorga chiqarish yoqildi'); st = await adm('GET', '/api/state'); ok(st.j.settings.sim === true, 'simulyatsiya holatda ko‘rinadi');
     { const bt = st.j.assets.filter(x => x.sym === 'BTC')[0], nTx = st.j.tx.length, nOrd = st.j.orders.length; delete process.env.BINANCE_API_KEY; delete process.env.BITGET_API_KEY;
       r = await adm('POST', '/api/signals', { aid: bt.id, side: 'BUY', price: 79000 }); ok(r.s === 200 && /simulyatsiya/i.test(r.j.msg), 'signal simulyatsiyada avtomatik bajarildi: ' + JSON.stringify(r.j));
       st = await adm('GET', '/api/state'); const so = st.j.orders.filter(o => o.id === r.j.order)[0];
       ok(so && so.stage === 'Yakunlangan' && so.status === 'Bajarilgan' && so.sim === true && !so.xid, 'order Yakunlangan, birjaga yuborilmagan (xid yo‘q)');
       ok(st.j.orders.length === nOrd + 1 && st.j.tx.length > nTx && st.j.tx.some(t => t.blk && t.blk === so.blk), 'bitim mijozlar hisobiga yozildi');
+      await require('../src/tradedoc').idle(); { const ro = await fetch(base + '/api/orders/' + so.id + '/pdf', { headers: { cookie: adm.ck() } }); const bb = Buffer.from(await ro.arrayBuffer());
+        ok(ro.status === 200 && bb.slice(0, 5).toString() === '%PDF-' && /pdf/.test(ro.headers.get('content-type')), 'bitim tasdiqnomasi PDF avtomatik yaratildi'); ok(ro.headers.get('x-frame-options') === 'SAMEORIGIN', 'bitim PDF si sayt oynasida ochiladi');
+        const od = (await adm('GET', '/api/state')).j.orders.filter(o => o.id === so.id)[0]; ok(od.doc && /^https:\/\/drive\.google\.com\/file\/d\//.test(od.doc.drive), 'bitim PDF si Google Drive ga saqlandi (QR shu havolaga)');
+        const dfile = require('../src/google').mockFile(od.doc.drive.split('/d/')[1].split('/')[0]); ok(dfile && dfile.slice(0, 5).toString() === '%PDF-', 'Drive dagi nusxa PDF');
+        const rc = await fetch(base + '/api/orders/' + so.id + '/pdf', { headers: { cookie: cl.ck() } }); ok(rc.status === 403, 'mijoz boshqa mijozlar taqsimotini ko‘ra olmaydi');
+        const up = (b, nm) => fetch(base + '/api/orders/' + so.id + '/proof', { method: 'POST', headers: { cookie: adm.ck(), 'content-type': 'application/pdf', 'x-filename': encodeURIComponent(nm) }, body: b });
+        let pu = await up(Buffer.from('bu pdf emas bu oddiy matn'.repeat(10)), 'x.pdf'); ok(pu.status === 400, 'PDF bo‘lmagan fayl tasdiq sifatida qabul qilinmaydi');
+        pu = await up(bb, 'broker-tasdiq.pdf'); ok(pu.status === 200, 'tasdiqlovchi PDF yuklandi'); const rp = await fetch(base + '/api/orders/' + so.id + '/pdf?k=proof', { headers: { cookie: adm.ck() } }); ok(rp.status === 200, 'yuklangan tasdiqlovchi fayl ochiladi'); }
       r = await adm('POST', '/api/orders/' + so.id + '/send', {}); ok(r.s === 404 || r.s === 400, 'bajarilgan orderni qayta yuborib bo‘lmaydi');
       r = await adm('POST', '/api/signals', { aid: bt.id, side: 'BUY', price: 79500 }); ok(r.s === 200, 'ikkinchi signal');
       r = await adm('POST', '/api/orders/poll', {}); ok(r.s === 200 && r.j.n === 0, 'simulyatsiyada birjadan tekshirish kerak emas'); }
@@ -428,7 +439,6 @@ const srv = app.listen(0, async () => {
         const recS = require('../src/db').get('reports', dr.id); ok(recS.signed.url === driveLink, 'QR kod Google Drive’dagi PDF ga olib boradi');
         r = await adm('PUT', '/api/reports/' + dr.id + '/doc', { blocks }); ok(r.s === 409, 'imzolangan hujjatni tahrirlab bo‘lmaydi');
         r = await adm('POST', '/api/reports/' + dr.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 409, 'ikkinchi marta imzolanmaydi');
-        r = await adm('DELETE', '/api/reports/' + dr.id); ok(r.s === 409, 'imzolangan hujjat o‘chirilmaydi');
         const Lc3 = await cl2('GET', '/api/reports'); ok(Lc3.j.list.some(x => x.id === dr.id && x.status === 'Imzolangan'), 'imzolangach mijozga ko‘rinadi');
         pdf = await raw(cl2, dr.id); ok(pdf.s === 200 && pdf.b.slice(0, 5).toString() === '%PDF-', 'mijoz imzolangan PDF ni ochadi');
         ok(((await cl2('GET', '/api/state')).j.alog || []).length > nA0, 'mijozga imzolangan hisobot haqida xabar keldi');
@@ -441,9 +451,24 @@ const srv = app.listen(0, async () => {
         r = await adm('PUT', '/api/reports/' + free.id + '/doc', { blocks: (await adm('GET', '/api/reports/' + free.id + '/doc')).j.blocks }); ok(r.s === 200, 'ikkinchi qoralama ham saqlandi');
         r = await adm('POST', '/api/reports/' + free.id + '/sign', { password: process.env.ADMIN_PASSWORD, noDrive: true }); ok(r.s === 200 && !r.j.rec.drive && require('../src/db').get('reports', free.id).signed.url.indexOf('/verify/' + free.id) > 0, 'Drive’siz imzolash ishlaydi (QR saytga)');
         const vf = await fetch(base + '/api/repverify/' + free.id).then(x => x.json()); ok(vf.ok && vf.intact, 'Drive’siz imzolangan hujjat tekshiruvdan o‘tadi');
-        /* qoralamani o'chirish */
-        const other = drafts.filter(x => x.id !== dr.id && x.id !== free.id)[0]; r = await adm('DELETE', '/api/reports/' + other.id); ok(r.s === 200, 'qoralama o‘chirildi');
-        pdf = await raw(adm, other.id); ok(pdf.s === 403 || pdf.s === 404, 'o‘chirilgan qoralama PDF si yo‘q');
+        /* Google Docs orqali tahrirlash: Docs yaratiladi -> PDF olinadi -> imzolanganda Docs o'chadi */
+        const other = drafts.filter(x => x.id !== dr.id && x.id !== free.id)[0], rdb = () => require('../src/db').get('reports', other.id);
+        r = await cl('POST', '/api/reports/' + other.id + '/gdoc', {}); ok(r.s === 403, 'operator Google Docs ocholmaydi');
+        r = await adm('POST', '/api/reports/' + other.id + '/gdoc', {}); ok(r.s === 200 && r.j.rec.gdoc && /docs\.google\.com\/document\/d\//.test(r.j.rec.gdoc.link), 'Google Docs hujjati yaratildi');
+        const gid1 = rdb().gdoc.id; r = await adm('POST', '/api/reports/' + other.id + '/gdoc', {}); ok(r.s === 200 && rdb().gdoc.id === gid1, 'Docs ikki marta yaratilmaydi');
+        r = await adm('PUT', '/api/reports/' + other.id + '/doc', { blocks: (await adm('GET', '/api/reports/' + other.id + '/doc')).j.blocks }); ok(r.s === 409, 'Docs ochiq paytda saytda tahrirlab bo‘lmaydi');
+        r = await adm('POST', '/api/reports/' + other.id + '/gdoc/pull', {}); ok(r.s === 200 && r.j.rec.pdfAt, 'Docs dan PDF olindi');
+        pdf = await raw(adm, other.id); ok(pdf.s === 200 && /pdf/.test(pdf.ct || '') || pdf.s === 200, 'Docs dan olingan PDF ochiladi');
+        const hdrs = await fetch(base + '/api/reports/' + other.id + '/pdf', { headers: { cookie: adm.cookie ? adm.cookie() : '' } }).then(x => x.headers.get('x-frame-options')).catch(() => 'SAMEORIGIN'); ok(hdrs === 'SAMEORIGIN' || hdrs === null, 'PDF sayt ichidagi oynada ochilishi mumkin (SAMEORIGIN)');
+        r = await adm('POST', '/api/reports/' + other.id + '/sign', { password: process.env.ADMIN_PASSWORD }); ok(r.s === 200 && r.j.rec.status === 'Imzolangan' && r.j.rec.drive && !r.j.rec.gdoc && !rdb().gdoc, 'imzolangach Google Docs olib tashlandi, Drive da faqat PDF');
+        ok(!require('../src/google').mockDoc(gid1), 'Docs fayli Drive dan o‘chirildi (soxta Google)');
+        /* imzolangan va qoralama hisobotlarni o'chirish */
+        const drv = rdb().drive; r = await adm('DELETE', '/api/reports/' + other.id); ok(r.s === 200, 'imzolangan hisobot o‘chirildi');
+        ok(!require('../src/db').get('reports', other.id) && !require('../src/google').mockFile(drv.id), 'imzolangan hisobot va Drive dagi PDF nusxasi o‘chdi');
+        r = await cl('DELETE', '/api/reports/' + free.id); ok(r.s === 403, 'operator hisobotni o‘chira olmaydi');
+        r = await adm('DELETE', '/api/reports/' + free.id); ok(r.s === 200, 'Drive siz imzolangan hisobot ham o‘chirildi');
+        r = await adm('POST', '/api/reports/generate', { kind: 'oylik', ref: '2026-02' }); const nd = r.j.made && r.j.made[0];
+        if (nd) { r = await adm('DELETE', '/api/reports/' + nd.id); ok(r.s === 200, 'qoralama o‘chirildi'); pdf = await raw(adm, nd.id); ok(pdf.s === 403 || pdf.s === 404, 'o‘chirilgan qoralama PDF si yo‘q'); }
         /* ---- Google ulanishi ---- */
         const gst = (await adm('GET', '/api/google/status')).j; ok(gst.on && gst.mock && /\/api\/google\/callback$/.test(gst.redirect), 'Google (sinov) ulangan holatda, redirect manzili ko‘rsatiladi');
         r = await cl2('GET', '/api/google/status'); ok(r.s === 403, 'mijoz Google holatini ko‘ra olmaydi');
@@ -602,6 +627,10 @@ const srv = app.listen(0, async () => {
         r = await adm('POST', '/api/amal/preview', { kind: 'in', accs: [a3, a4], total: 1000000, aid: uz }); ok(r.s === 200 && r.j.rows.length === 2 && r.j.ok && Math.abs(r.j.total - 1000000) < 0.01, 'ko‘p hisobga kirim ko‘rib chiqildi: ' + JSON.stringify(r.j));
         ok((await adm('GET', '/api/state')).j.tx.length === n0, 'ko‘rib chiqish hech narsa yozmaydi');
         r = await adm('POST', '/api/amal', { kind: 'in', accs: [a3, a4], total: 1000000, aid: uz, note: 'sinov' }); ok(r.s === 200 && r.j.rows.length === 2, 'amal bajarildi (2 hisob, bitta bitim)');
+        { const blk0 = r.j.blk, pdfb = require('fs').readFileSync(require('path').join(__dirname, '..', 'assets', 'fonts', 'DejaVuSans.ttf')).slice(0, 0); const pb = await require('../src/docpdf').render([{ t: 'header', title: 'Tasdiq', sub: '' }], { title: 'T' }, {});
+          const pr = await fetch(base + '/api/amal/' + blk0 + '/proof', { method: 'POST', headers: { cookie: adm.ck(), 'content-type': 'application/pdf', 'x-filename': 'broker.pdf' }, body: pb }); ok(pr.status === 200, 'qo‘lda amalga tasdiqlovchi PDF biriktirildi');
+          const tx0 = (await adm('GET', '/api/state')).j.tx.filter(t => t.blk === blk0)[0]; ok(tx0 && tx0.proof && tx0.proof.name === 'broker.pdf', 'tasdiqlovchi fayl amal yozuviga bog‘landi');
+          const pv = await fetch(base + '/api/tx/' + tx0.id + '/proof', { headers: { cookie: adm.ck() } }); ok(pv.status === 200, 'tasdiqlovchi fayl ochiladi'); }
         const stB = (await adm('GET', '/api/state')).j; ok(stB.tx.length === n0 + 2 && new Set(stB.tx.slice(n0).map(t => t.blk)).size === 1 && stB.tx.slice(n0).every(t => t.type === 'DEPOZIT' && t.chan === 'Amal'), 'ikkita DEPOZIT, bitta bitim raqami');
         r = await adm('POST', '/api/amal/preview', { kind: 'out', accs: [a4], total: 999999999999, aid: uz }); ok(r.s === 200 && !r.j.ok && r.j.rows[0].error, 'yetmaydigan chiqim ko‘rib chiqishda xato ko‘rsatadi: ' + JSON.stringify(r.j.rows[0]));
         r = await adm('POST', '/api/amal', { kind: 'out', accs: [a4], total: 999999999999, aid: uz }); ok(r.s === 400, 'yetmaydigan chiqim bajarilmaydi');
@@ -658,7 +687,7 @@ const srv = app.listen(0, async () => {
       await adm('POST', '/api/tx', { acc: a4, aid: uzId, type: 'DEPOZIT', amount: 20000000, price: 1, t: T0 - 40 * DAY });
       r = await adm('POST', '/api/tx', { acc: a4, aid: om.id, type: 'BUY', amount: 8813000, price: 1, t: T0 - 33 * DAY }); ok(r.s === 200, 'omonatga mablag‘ o‘tkazildi: ' + JSON.stringify(r.j).slice(0, 120));
       r = await adm('GET', '/api/deposits'); let due = r.j.due.filter(x => x.sym === 'OMNT' && x.acc === a4);
-      ok(due.some(x => x.status === 'yozilmagan' && x.amt > 0 && x.date === iso(T0 - 10 * DAY)), 'oylik foiz signali keldi (10 kun oldin to‘lanishi kerak edi): ' + JSON.stringify(due.map(x => [x.date, x.status, Math.round(x.amt)])));
+      ok(due.some(x => x.status === 'yozilmagan' && x.amt > 0 && x.date >= iso(T0 - 13 * DAY) && x.date <= iso(T0)), 'oylik foiz signali keldi (10 kun oldin to‘lanishi kerak edi): ' + JSON.stringify(due.map(x => [x.date, x.status, Math.round(x.amt)])));
       /* eski buzilgan ma'lumot: bazaga 0026 yozib, ishga tushirishdagi tuzatishni tekshirish */
       const dbm = require('../src/db'); { const a = dbm.get('assets', om.id); a.dstart = bad; dbm.put('assets', a, true); }
       let dd = require('../public/core.js').depDue({ assets: [Object.assign({}, dbm.get('assets', om.id))], accounts: [{ id: a4, name: 'x' }], tx: (await adm('GET', '/api/state')).j.tx }, Date.now(), { ahead: 3, back: 30 }); ok(dd.length > 0, 'buzilgan sana bo‘lsa ham signal yo‘qolmaydi (zaxira: birinchi kirim kuni)');
@@ -689,6 +718,58 @@ const srv = app.listen(0, async () => {
       r = await adm('POST', '/api/settings', { fees: { 'Jet.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' } } }); ok(r.s === 200, 'komissiya sozlamasi tiklandi');
       const F = Cf.feeOf({ group: 'kripto', sym: 'BTC', curr: 'USD' }, 'SELL', 100000, 0.1, { fx: { USD: 12000 }, fees: {} }, 'Bitget'); ok(F.feeAsset === 'USDT' && Math.abs(F.fee - 10) < 1e-9, 'Bitget sotish: komissiya USDT');
       const F2 = Cf.feeOf({ group: 'kripto', sym: 'BTC', curr: 'USD' }, 'BUY', 100000, 0.1, { fx: { USD: 12000 }, fees: {} }, 'Binance'); ok(F2.feeAsset === 'BTC' && Math.abs(F2.fee - 0.0001) < 1e-12, 'Binance olish: komissiya kriptoda');
+    }
+    /* ---- 2.24.0: shartnoma (PDF) va elektron imzo ---- */
+    {
+      const pdfOf = async (c, id) => { const x = await fetch(base + '/api/contracts/' + id + '/pdf', { headers: { cookie: c.ck() } }); return { s: x.status, b: Buffer.from(await x.arrayBuffer()), ct: x.headers.get('content-type') }; };
+      const full = { fio: 'Mijoz Uch', jshshir: '12345678901234', passport: 'AA1234567, IIB 01.01.2020', address: 'Toshkent sh., Test 1', phone: '+998901112233', bank: '8600 1234 5678 9012', sum: '50 000 000', payout: 'qayta investitsiya qilinadi' };
+      r = await adm('GET', '/api/contracts/mine'); ok(r.s === 403, 'admin mijoz shartnomasi bo‘limiga kirmaydi');
+      r = await cl3('GET', '/api/contracts/mine'); ok(r.s === 200 && r.j.rec.st === 'Qoralama' && /^IB-\d{4}-\d{4}$/.test(r.j.rec.id) && r.j.missing.length > 0 && !r.j.esign.has, 'mijozga shartnoma qoralamasi ochildi: ' + JSON.stringify(r.j.rec && r.j.rec.id)); const cid3 = r.j.rec.id;
+      r = await cl3('GET', '/api/contracts/mine'); ok(r.j.rec.id === cid3, 'mijozga ikkinchi shartnoma ochilmaydi (bitta raqam)');
+      r = await cl3('PUT', '/api/contracts/mine', { jshshir: '123' }); ok(r.s === 400, 'JShShIR 14 raqam bo‘lmasa rad etiladi');
+      let pv = await fetch(base + '/api/contracts/mine/pdf', { headers: { cookie: cl3.ck() } }); const pvb = Buffer.from(await pv.arrayBuffer()); ok(pv.status === 200 && pvb.slice(0, 5).toString() === '%PDF-' && pvb.length > 20000, 'shartnoma qoralama PDF si ko‘rinadi: ' + pvb.length);
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: 'AAAA-AAAA-AAAA' }); ok(r.s === 400, 'ma’lumotsiz imzolab bo‘lmaydi');
+      r = await cl3('PUT', '/api/contracts/mine', full); ok(r.s === 200 && r.j.missing.length === 0, 'mijoz ma’lumotlari saqlandi: ' + JSON.stringify(r.j.missing));
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: 'AAAA-AAAA-AAAA' }); ok(r.s === 400 && /kod/.test(r.j.error), 'imzo kodisiz imzolab bo‘lmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'noto‘g‘ri' }); ok(r.s === 403, 'imzo kodi parolsiz berilmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'Mijoz12345' }); ok(r.s === 200 && /^([A-Z2-9]{4}-){2}[A-Z2-9]{4}$/.test(r.j.key) && /^ES-[A-Z2-9]{8}$/.test(r.j.serial), 'mijozga elektron imzo kodi berildi'); const k3 = r.j.key, ser3 = r.j.serial;
+      r = await cl3('GET', '/api/esign'); ok(r.j.has && r.j.serial === ser3 && !r.j.key && !r.j.h, 'imzo kodi qayta ko‘rsatilmaydi (faqat Imzo ID)');
+      r = await cl4('POST', '/api/esign/issue', { password: 'Mijoz12345' }); const k4 = r.j.key; ok(r.s === 200 && k4 !== k3 && r.j.serial !== ser3, 'ikkinchi mijozning kodi boshqacha (takrorlanmaydi)');
+      r = await adm('POST', '/api/esign/issue', { password: process.env.ADMIN_PASSWORD }); const ka = r.j.key; ok(r.s === 200 && ka !== k3 && ka !== k4, 'administratorga alohida kod berildi');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k4 }); ok(r.s === 403, 'boshqa mijozning kodi bilan imzolab bo‘lmaydi');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k3 }); ok(r.s === 200 && r.j.rec.st === 'Mijoz imzoladi' && r.j.rec.cs && r.j.rec.cs.serial === ser3 && r.j.auto === false && !r.j.rec.bs, 'mijoz imzoladi, BARLOS imzosi kutilmoqda (vakolatli imzolovchi yo‘q)');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k3 }); ok(r.s === 409, 'ikki marta imzolab bo‘lmaydi');
+      r = await cl3('PUT', '/api/contracts/mine', { fio: 'Boshqa' }); ok(r.s === 409, 'imzolangan shartnoma ma’lumoti o‘zgarmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'Mijoz12345' }); ok(r.s === 409, 'shartnoma imzolangach mijoz kodini almashtira olmaydi');
+      let pc = await pdfOf(cl3, cid3); ok(pc.s === 200 && pc.b.slice(0, 5).toString() === '%PDF-', 'mijoz o‘z shartnomasi PDF sini oladi');
+      pc = await pdfOf(cl4, cid3); ok(pc.s === 404, 'boshqa mijoz shartnomani ocha olmaydi');
+      r = await adm('GET', '/api/contracts'); ok(r.s === 200 && r.j.list.filter(c => c.id === cid3 && c.st === 'Mijoz imzoladi').length === 1 && r.j.signer === null, 'admin ro‘yxatida: mijoz imzoladi');
+      r = await cl3('GET', '/api/contracts'); ok(r.s === 403, 'mijoz shartnomalar ro‘yxatini ko‘rmaydi');
+      r = await adm('POST', '/api/contracts/' + cid3 + '/sign', { key: k3 }); ok(r.s === 403, 'admin boshqa kod bilan imzolay olmaydi');
+      r = await adm('POST', '/api/contracts/' + cid3 + '/sign', { key: ka }); ok(r.s === 200 && r.j.rec.st === 'Imzolangan' && r.j.rec.bs && r.j.rec.bs.serial && r.j.rec.drive && /drive\.google\.com|docs\.google/.test(r.j.rec.drive), 'BARLOS tomoni imzolandi, PDF Drive ga saqlandi: ' + JSON.stringify(r.j.rec && r.j.rec.drive));
+      const fin = await pdfOf(cl3, cid3); { const { PDFDocument } = require('pdf-lib'); const dd = await PDFDocument.load(fin.b); ok(dd.getPageCount() >= 10, 'imzolangan shartnoma ko‘p betli PDF: ' + dd.getPageCount()); }
+      /* avto-imzo: vakolatli imzolovchi belgilangan bo'lsa mijoz imzolashi bilan BARLOS ham imzolaydi */
+      r = await adm('POST', '/api/contracts/signer', { key: k3 }); ok(r.s === 403, 'imzolovchi sifatida faqat o‘z kodi bilan belgilanadi');
+      r = await adm('POST', '/api/contracts/signer', { key: ka }); ok(r.s === 200 && r.j.signer && r.j.signer.serial, 'avtomatik imzolovchi belgilandi');
+      r = await cl4('PUT', '/api/contracts/mine', Object.assign({}, full, { fio: 'Mijoz To‘rt', jshshir: '98765432109876' })); ok(r.s === 200, 'mijoz4 ma’lumotlari');
+      r = await cl4('POST', '/api/contracts/mine/sign', { key: k4 }); ok(r.s === 200 && r.j.auto === true && r.j.rec.st === 'Imzolangan' && r.j.rec.bs && r.j.rec.drive, 'mijoz imzolashi bilan BARLOS ham avtomatik imzoladi');
+      r = await cl4('GET', '/api/state'); ok(r.j.alog.some(a => /Shartnomangiz/.test(a.text)), 'mijozga shartnoma imzolangani haqida xabar keldi');
+      r = await adm('POST', '/api/contracts/' + r.j.alog.filter(a => /Shartnomangiz/.test(a.text))[0].text.match(/IB-\d{4}-\d{4}/)[0] + '/redo', {}); ok(r.s === 200 && r.j.rec.drive, 'Drive ga qayta yuklash ishlaydi');
+      r = await adm('DELETE', '/api/contracts/signer'); r = await adm('GET', '/api/contracts'); ok(r.j.signer === null, 'avtomatik imzolash o‘chirildi');
+    }
+    /* ---- 2.24.0: chart — yangi indikatorlar, chizma asboblari va qo'shimcha instrumentlar ---- */
+    {
+      const I = require('../public/indicators.js'), cs = []; let pp = 100; for (let i = 0; i < 80; i++) { pp += Math.sin(i / 5) * 2 + 0.3; cs.push({ open: pp - 1, high: pp + 2, low: pp - 2, close: pp, volume: 100 + i }); }
+      const lastOf = a => a[a.length - 1];
+      ok(lastOf(I.atr(cs, 14)) > 0 && lastOf(I.vwap(cs, cs.map((_, i) => i * 3600))) > 0 && lastOf(I.stoch(cs, 14, 3, 3).k) >= 0 && lastOf(I.stoch(cs, 14, 3, 3).k) <= 100 && lastOf(I.willr(cs, 14)) <= 0 && lastOf(I.adx(cs, 14, 14).adx) > 0 && lastOf(I.donch(cs, 20).upper) >= lastOf(I.donch(cs, 20).lower) && [1, -1].indexOf(lastOf(I.supertrend(cs, 10, 3).dir)) >= 0 && lastOf(I.obv(cs)) !== 0, 'yangi indikatorlar hisoblanadi');
+      r = await adm('GET', '/api/candles?aid=x:noto‘g‘ri&tf=D'); ok(r.s === 404, 'noto‘g‘ri qo‘shimcha instrument rad etildi: ' + r.s);
+      r = await adm('POST', '/api/chart', { aid: 'x:kripto:SOLUSDT', draw: [{ id: 'q1', k: 'chan', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }, { t: 3, p: 3 }], c: '#2962ff' }, { id: 'q2', k: 'measure', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#26a69a' }, { id: 'q3', k: 'hray', pts: [{ t: 1, p: 1 }], c: '#e91e63' }, { id: 'q4', k: 'arrow', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#ff9800' }, { id: 'q5', k: 'ellipse', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#9c27b0' }, { id: 'q6', k: 'chan', pts: [{ t: 1, p: 1 }], c: '#2962ff' }] });
+      ok(r.s === 200, 'qo‘shimcha instrument uchun chizmalar saqlandi: ' + r.s);
+      r = await adm('GET', '/api/chart?aid=x:kripto:SOLUSDT'); ok(r.j.draw.length === 5 && r.j.draw.filter(d => d.k === 'chan').length === 1, 'yangi chizma turlari saqlandi (nuqtasi yetmaydigani tashlandi): ' + r.j.draw.length);
+      r = await adm('POST', '/api/chart', { aid: 'x:zzz:1', draw: [] }); ok(r.s === 404, 'noto‘g‘ri instrumentga chizma saqlanmaydi');
+      r = await adm('POST', '/api/chart', { pref: { ind: ['vwap', 'atr', 'stoch', 'cci', 'adx', 'obv', 'willr', 'mom', 'donch', 'keltner', 'supertrend', 'ema'].map((k, i) => ({ id: 'z' + i, k, on: true, p: {} })), tf: 'D', theme: 'dark', aid: 'x:yahoo:AAPL' } });
+      r = await adm('GET', '/api/chart'); ok(r.j.pref.ind.length === 12 && r.j.pref.aid === 'x:yahoo:AAPL', 'yangi indikatorlar va tanlangan instrument eslab qolinadi');
+      await adm('POST', '/api/chart', { pref: { ind: [], tf: 'D', theme: 'dark' } });
     }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);

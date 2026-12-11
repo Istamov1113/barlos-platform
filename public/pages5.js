@@ -39,9 +39,11 @@
   B.acts.ampreview = function () {
     return B.api('POST', '/api/amal/preview', body()).then(function (r) { W.plan = r; B.rerender(); }).catch(function (e) { W.plan = null; B.toast ? B.toast(e.message, true) : alert(e.message); B.rerender(); });
   };
+  B.acts.ampdf = function () { B.pickPdf(function (f) { W.file = f; B.rerender(); }); return false; };
+  B.acts.ampdfx = function () { W.file = null; };
   B.acts.amrun = function () {
     var b = body();
-    return B.run(B.api('POST', '/api/amal', b), 'Amal bajarildi').then(function () { W.open = false; W.kind = ''; W.plan = null; W.sel = {}; ['am_total', 'am_fee', 'am_feeAsset', 'am_note', 'am_t'].forEach(function (k) { delete ST.f[k]; }); B.rerender(); });
+    return B.run(B.api('POST', '/api/amal', b), 'Amal bajarildi').then(function (r) { var f = W.file; W.file = null; if (f && r && r.blk) return B.upPdf('/api/amal/' + r.blk + '/proof', f).then(function () { B.toast('Tasdiqlovchi fayl biriktirildi'); }, function (e) { B.toast('Amal bajarildi, lekin fayl yuklanmadi: ' + e.message); }); }).then(function () { W.open = false; W.kind = ''; W.plan = null; W.sel = {}; ['am_total', 'am_fee', 'am_feeAsset', 'am_note', 'am_t'].forEach(function (k) { delete ST.f[k]; }); B.rerender(); });
   };
 
   function step(n, title, inner) { return '<div class="stack" style="gap:8px"><div class="row" style="gap:8px;align-items:center"><span class="pill p-b">' + n + '</span><b>' + title + '</b></div>' + inner + '</div>'; }
@@ -71,9 +73,10 @@
       grid += fld('Jami komissiya (bo‘sh = avtomatik, ' + esc(vn) + ': ' + fc.rate + '%)', '<input type="number" step="any" min="0"' + bind('am_fee') + '>') + fld('Komissiya valyutasi', sel('am_feeAsset', fo, ST.f.am_feeAsset || ''));
     }
     grid += fld('Sana va vaqt (bo‘sh = hozir)', '<input type="datetime-local"' + bind('am_t', '') + '>');
+    var pf = (k === 'buy' || k === 'sell') ? '<div style="margin-top:8px" class="row"><b>Bitimni tasdiqlovchi fayl (PDF)</b> ' + (W.file ? '<span class="pill p-g">' + esc(W.file.name) + '</span> <button class="btn ghost small" data-act="ampdfx">Olib tashlash</button>' : '<button class="btn ghost small" data-act="ampdf">PDF tanlash</button><span class="muted mini">ixtiyoriy — birja/broker tasdig‘i</span>') + '</div>' : '';
     var more = '<details><summary class="muted">Qo‘shimcha (odatda kerak emas)</summary><div class="form-grid" style="margin-top:8px">' + fld('Izoh', '<input type="text"' + bind('am_note') + '>') +
       ((k === 'buy' || k === 'sell' || k === 'inc') ? fld('Qaysi naqddan hisob-kitob', sel('am_settle', [['', 'Avtomatik']].concat(D().assets.filter(function (a) { return a.group === 'naqd' && !a.archived; }).map(function (a) { return [a.id, a.sym]; })), ST.f.am_settle || '')) : '') + '</div></details>';
-    h += step(3, 'Raqamlar', '<div class="form-grid">' + grid + '</div>' + more);
+    h += step(3, 'Raqamlar', '<div class="form-grid">' + grid + '</div>' + pf + more);
     /* 4-qadam */
     var pv = '<div class="row"><button class="btn" data-act="ampreview">Ko‘rib chiqish</button><span class="muted mini">Tasdiqlamaguncha hech narsa yozilmaydi.</span></div>';
     if (W.plan) {

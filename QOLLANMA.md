@@ -54,6 +54,33 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.24.0: Hisobotlar (o'chirish, Google Docs), shartnoma + elektron imzo, bitim PDF, yangi chart
+
+**Faqat o'z kompyuteringizda (localhost) ishlatsangiz ham hammasi ishlaydi.** Saytga ochiq havola kerak emas.
+
+1. **Hisobotni o'chirish.** Hisobotlar → PDF hisobotlar: har qatorda 🗑 belgisi. Imzolanishidan oldin ham, keyin ham o'chiriladi (Google Drive'dagi nusxasi ham o'chiriladi).
+2. **Bitta oyna.** Hisobotni ochsangiz chapda tahrirlash, o'ngda PDF ko'rinadi (telefonda ikki varaq). PDF avval ko'rinmayotgan edi (brauzer to'sib qo'ygan edi) — tuzatildi. Qoralama ochilganda PDF o'zi tayyorlanadi.
+   - **Google Docs bilan tahrirlash:** oynadagi Docs belgisini bosing → hisobot Google Docs'da ochiladi. Tahrirlab bo'lgach «PDF'ni yangilash»ni bosing. Parol bilan imzolaganingizda Docs fayli o'chiriladi, Drive'da faqat tayyor PDF qoladi.
+3. **Chart (grafik).**
+   - Yangi indikatorlar: VWAP, ATR, Stochastic, CCI, ADX/DI, OBV, Williams %R, Momentum, Donchian, Keltner, Supertrend (jami 18+). Har birining rangi, qalinligi va ko'rinishini ⚙ orqali o'zgartirasiz.
+   - Yangi chizma asboblari: parallel kanal, gorizontal nur, strelka, o'lchash (narx, foiz, shamlar soni), ellips. Chap paneldagi 12 ta rang va istalgan rang tanlash (rangli doira).
+   - **＋ tugmasi:** ro'yxatda yo'q instrumentlarni ko'rish: kripto (Binance), AQSh aksiyalari, ETF, indekslar, oltin/neft/valyuta (Yahoo Finance). Internet kerak.
+   - **TradingView tugmasi:** rasmiy TradingView grafigi shu sahifada ochiladi (minglab instrument va indikator). Internet kerak.
+4. **Shartnoma (PDF) har bir mijoz bilan.** Mijoz Hisobotlar sahifasida ma'lumotini to'ldiradi → «Elektron imzo kodi»ni oladi (parol bilan; kod faqat BIR MARTA ko'rsatiladi, yozib oling; bu parol emas) → imzolaydi.
+   - Mijoz imzolagach mijozning QR kodi paydo bo'ladi (skanerlansa mijoz ma'lumoti oddiy matn ko'rinishida chiqadi).
+   - BARLOS tomoni administrator nomidan avtomatik imzolanadi (QR markazida logotip, skanerlansa imzolagan administrator F.I.Sh.). Buning uchun administrator bir marta: Hisobotlar → «Mijoz shartnomalari» → o'z kodini olib → «Meni avtomatik imzolovchi qilish».
+   - Har bir betda QR kod bor: Google Drive ulangan bo'lsa — Drive'dagi PDFga olib boradi, ulanmagan bo'lsa — hujjat nazorat kodi (matn).
+   - Shartnoma matni namunadagi fayldan olingan. Qavs ichidagi bo'sh joylar (`________`) — litsenziya raqami, stavkalar, sug'urta kabi shartlar: ularni o'zingiz keyinchalik yurist bilan to'ldirasiz (hozircha bo'sh qoladi).
+5. **Bosh sahifa va boshqa sahifalar:** sarlavha tagidagi kichik matnlar olib tashlandi; sarlavha yonidagi **?** belgisini bosing — izoh shu yerda chiqadi.
+6. **Avto savdo.** «Avtomatik bozorga chiqarish» o'chiq bo'lsa, simulyatsiyada ham order «Orderlar»da turadi (tahrirlash mumkin), siz yuborganingizdan keyin «Yakunlangan»ga o'tadi. Yoqiq bo'lsa darrov «Yakunlangan»ga o'tadi.
+7. **Bitim hujjatlari.** Qo'lda kiritilgan amal/tranzaksiyaga bitimni tasdiqlovchi PDF yuklash mumkin (Amallar). Avtomatik (simulyatsiya ham) bajarilgan bitim uchun tizim o'zi PDF yaratadi: umumiy hajm, narx, har bir mijozga taqsimot, QR; tahrirlanmaydi; Google Drive'ga saqlanadi.
+
+**Zaxira nusxa:** `data` papkasi ichida endi `tradedocs` (bitim PDFlari) va `contracts` (shartnomalar) ham bor — ularni ham saqlab qo'ying.
+
+**Sinalmagan joylar:** Google Drive/Docs va TradingView bilan haqiqiy ulanish bu yerda (internetsiz muhitda) sinab bo'lmadi: ular soxta server bilan tekshirildi. Sizning kompyuteringizda birinchi marta ishlatganda tekshirib ko'ring.
+
+---
+
 ## 2.23.0: Avto savdo — Simulyatsiya rejimi (haqiqiy bozorga chiqmaydi, API kalit kerak emas)
 
 Avval «Binance API ulanmagan: .env fayliga BINANCE_API_KEY, BINANCE_API_SECRET yozing» xatosi chiqardi. Endi bu xato chiqmaydi:
