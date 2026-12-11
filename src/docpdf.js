@@ -23,8 +23,8 @@ const signLine = (doc, who) => { doc.blocks.push({ t: 'sign', who: who.map(Strin
 const cell = c => c == null ? '' : String(c);
 
 /* ---------- QR kod (qrcode-generator) ---------- */
-function drawQR(doc, text, x, y, size) {
-  const qr = require('qrcode-generator')(0, 'M'); qr.addData(text); qr.make();
+function drawQR(doc, text, x, y, size, ec) {
+  const qr = require('qrcode-generator')(0, ec || 'M'); qr.addData(text); qr.make();
   const n = qr.getModuleCount(), c = size / n;
   doc.save(); doc.rect(x - 3, y - 3, size + 6, size + 6).fill('#FFFFFF');
   for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) doc.rect(x + k * c, y + r * c, c + 0.15, c + 0.15);
@@ -66,7 +66,29 @@ function render(blocks, meta, opts) {
   };
   const dKv = b => { const w1 = b.w1 || 230; b.pairs.forEach(p => { ensure(14); const y = doc.y; doc.font('R').fontSize(9).fillColor(MUTED).text(p[0], 40, y, { width: w1 }); doc.font('B').fillColor(p[2] || INK).text(String(p[1]), 40 + w1, y, { width: doc.page.width - 80 - w1 }); doc.y = Math.max(doc.y, y + 12); }); doc.font('R').fillColor(INK); doc.moveDown(0.3); };
   const dSign = b => { ensure(50); doc.moveDown(1.2); const y = doc.y; b.who.forEach((w, i) => { const x = 40 + i * 250; doc.moveTo(x, y + 14).lineTo(x + 170, y + 14).lineWidth(0.5).strokeColor(MUTED).stroke(); doc.font('R').fontSize(8).fillColor(MUTED).text(w, x, y + 17); }); doc.y = y + 34; doc.fillColor(INK).fontSize(9); };
-  const D = { header: dHeader, h2: dH2, note: dNote, table: dTable, kv: dKv, sign: dSign };
+  /* shartnoma bloklari: sarlavha, asosiy matn (qalin so'zlar bilan, ikki tomonga tekislangan) va elektron imzo qutilari */
+  const dTitle = b => { ensure(60); doc.moveDown(0.4); doc.font('B').fontSize(13).fillColor(INK).text(b.text, 40, doc.y, { width: W(), align: 'center' }); doc.moveDown(0.5); doc.font('R').fontSize(9); };
+  const dP = b => {
+    const w = W(), ind = b.bullet ? 14 : 0, x0 = 40 + ind; ensure(24); const runs = b.runs && b.runs.length ? b.runs : [[b.text || '', false]];
+    const y0 = doc.y; if (b.bullet) doc.font('R').fontSize(9).fillColor(INK).text('•', 40 + 2, y0, { lineBreak: false });
+    doc.y = y0;
+    runs.forEach((r, i) => { doc.font(r[1] ? 'B' : 'R').fontSize(9).fillColor(INK).text(r[0], i === 0 ? x0 : undefined, i === 0 ? y0 : undefined, { width: w - ind, align: 'justify', continued: i < runs.length - 1, lineGap: 1.2 }); });
+    doc.moveDown(0.35);
+  };
+  const dEsign = b => {
+    const qs0 = 112, gap = 12, bw = (W() - gap) / 2, bh = 166; ensure(bh + 10); const y = doc.y + 4;
+    b.parties.forEach((pt, i) => {
+      const x = 40 + i * (bw + gap); doc.save(); doc.roundedRect(x, y, bw, bh, 4).lineWidth(0.8).strokeColor(pt.qr ? GOLD : LINE).stroke(); doc.restore();
+      doc.font('B').fontSize(9).fillColor(GOLD).text(pt.title, x + 10, y + 8, { width: bw - 20 });
+      doc.font('R').fontSize(8).fillColor(INK); let ty = y + 24; pt.lines.forEach(l => { doc.font(l[2] ? 'B' : 'R').fillColor(l[3] || INK).text(l[0] ? l[0] + ' ' + l[1] : l[1], x + 10, ty, { width: bw - qs0 - 30, lineGap: 0.5 }); ty = doc.y + 1; });
+      const qs = 112, qx = x + bw - qs - 10, qy = y + 28;
+      if (pt.qr) { drawQR(doc, pt.qr, qx, qy, qs, pt.logo ? 'Q' : 'M'); if (pt.logo) { doc.save(); doc.rect(qx + qs / 2 - 11, qy + qs / 2 - 11, 22, 22).fill('#FFFFFF'); try { doc.image(LOGO, qx + qs / 2 - 9.5, qy + qs / 2 - 9.5, { width: 19, height: 19 }); } catch (e) { /* logotip ixtiyoriy */ } doc.restore(); } doc.font('R').fontSize(6.5).fillColor(MUTED).text('QR kodni skanerlang', qx - 8, qy + qs + 4, { width: qs + 16, align: 'center', lineBreak: false }); }
+      else { doc.save(); doc.roundedRect(qx, qy, qs, qs, 3).lineWidth(0.6).dash(3, { space: 3 }).strokeColor(LINE).stroke(); doc.undash(); doc.restore(); doc.font('R').fontSize(7).fillColor(MUTED).text(pt.wait || 'Imzo kutilmoqda', qx + 6, qy + qs / 2 - 14, { width: qs - 12, align: 'center' }); }
+      doc.fillColor(INK);
+    });
+    doc.y = y + bh + 8; doc.font('R').fontSize(9);
+  };
+  const D = { header: dHeader, h2: dH2, note: dNote, table: dTable, kv: dKv, sign: dSign, title: dTitle, p: dP, esign: dEsign };
 
   return new Promise((resolve, reject) => {
     try {

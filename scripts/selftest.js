@@ -719,6 +719,58 @@ const srv = app.listen(0, async () => {
       const F = Cf.feeOf({ group: 'kripto', sym: 'BTC', curr: 'USD' }, 'SELL', 100000, 0.1, { fx: { USD: 12000 }, fees: {} }, 'Bitget'); ok(F.feeAsset === 'USDT' && Math.abs(F.fee - 10) < 1e-9, 'Bitget sotish: komissiya USDT');
       const F2 = Cf.feeOf({ group: 'kripto', sym: 'BTC', curr: 'USD' }, 'BUY', 100000, 0.1, { fx: { USD: 12000 }, fees: {} }, 'Binance'); ok(F2.feeAsset === 'BTC' && Math.abs(F2.fee - 0.0001) < 1e-12, 'Binance olish: komissiya kriptoda');
     }
+    /* ---- 2.24.0: shartnoma (PDF) va elektron imzo ---- */
+    {
+      const pdfOf = async (c, id) => { const x = await fetch(base + '/api/contracts/' + id + '/pdf', { headers: { cookie: c.ck() } }); return { s: x.status, b: Buffer.from(await x.arrayBuffer()), ct: x.headers.get('content-type') }; };
+      const full = { fio: 'Mijoz Uch', jshshir: '12345678901234', passport: 'AA1234567, IIB 01.01.2020', address: 'Toshkent sh., Test 1', phone: '+998901112233', bank: '8600 1234 5678 9012', sum: '50 000 000', payout: 'qayta investitsiya qilinadi' };
+      r = await adm('GET', '/api/contracts/mine'); ok(r.s === 403, 'admin mijoz shartnomasi bo‘limiga kirmaydi');
+      r = await cl3('GET', '/api/contracts/mine'); ok(r.s === 200 && r.j.rec.st === 'Qoralama' && /^IB-\d{4}-\d{4}$/.test(r.j.rec.id) && r.j.missing.length > 0 && !r.j.esign.has, 'mijozga shartnoma qoralamasi ochildi: ' + JSON.stringify(r.j.rec && r.j.rec.id)); const cid3 = r.j.rec.id;
+      r = await cl3('GET', '/api/contracts/mine'); ok(r.j.rec.id === cid3, 'mijozga ikkinchi shartnoma ochilmaydi (bitta raqam)');
+      r = await cl3('PUT', '/api/contracts/mine', { jshshir: '123' }); ok(r.s === 400, 'JShShIR 14 raqam bo‘lmasa rad etiladi');
+      let pv = await fetch(base + '/api/contracts/mine/pdf', { headers: { cookie: cl3.ck() } }); const pvb = Buffer.from(await pv.arrayBuffer()); ok(pv.status === 200 && pvb.slice(0, 5).toString() === '%PDF-' && pvb.length > 20000, 'shartnoma qoralama PDF si ko‘rinadi: ' + pvb.length);
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: 'AAAA-AAAA-AAAA' }); ok(r.s === 400, 'ma’lumotsiz imzolab bo‘lmaydi');
+      r = await cl3('PUT', '/api/contracts/mine', full); ok(r.s === 200 && r.j.missing.length === 0, 'mijoz ma’lumotlari saqlandi: ' + JSON.stringify(r.j.missing));
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: 'AAAA-AAAA-AAAA' }); ok(r.s === 400 && /kod/.test(r.j.error), 'imzo kodisiz imzolab bo‘lmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'noto‘g‘ri' }); ok(r.s === 403, 'imzo kodi parolsiz berilmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'Mijoz12345' }); ok(r.s === 200 && /^([A-Z2-9]{4}-){2}[A-Z2-9]{4}$/.test(r.j.key) && /^ES-[A-Z2-9]{8}$/.test(r.j.serial), 'mijozga elektron imzo kodi berildi'); const k3 = r.j.key, ser3 = r.j.serial;
+      r = await cl3('GET', '/api/esign'); ok(r.j.has && r.j.serial === ser3 && !r.j.key && !r.j.h, 'imzo kodi qayta ko‘rsatilmaydi (faqat Imzo ID)');
+      r = await cl4('POST', '/api/esign/issue', { password: 'Mijoz12345' }); const k4 = r.j.key; ok(r.s === 200 && k4 !== k3 && r.j.serial !== ser3, 'ikkinchi mijozning kodi boshqacha (takrorlanmaydi)');
+      r = await adm('POST', '/api/esign/issue', { password: process.env.ADMIN_PASSWORD }); const ka = r.j.key; ok(r.s === 200 && ka !== k3 && ka !== k4, 'administratorga alohida kod berildi');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k4 }); ok(r.s === 403, 'boshqa mijozning kodi bilan imzolab bo‘lmaydi');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k3 }); ok(r.s === 200 && r.j.rec.st === 'Mijoz imzoladi' && r.j.rec.cs && r.j.rec.cs.serial === ser3 && r.j.auto === false && !r.j.rec.bs, 'mijoz imzoladi, BARLOS imzosi kutilmoqda (vakolatli imzolovchi yo‘q)');
+      r = await cl3('POST', '/api/contracts/mine/sign', { key: k3 }); ok(r.s === 409, 'ikki marta imzolab bo‘lmaydi');
+      r = await cl3('PUT', '/api/contracts/mine', { fio: 'Boshqa' }); ok(r.s === 409, 'imzolangan shartnoma ma’lumoti o‘zgarmaydi');
+      r = await cl3('POST', '/api/esign/issue', { password: 'Mijoz12345' }); ok(r.s === 409, 'shartnoma imzolangach mijoz kodini almashtira olmaydi');
+      let pc = await pdfOf(cl3, cid3); ok(pc.s === 200 && pc.b.slice(0, 5).toString() === '%PDF-', 'mijoz o‘z shartnomasi PDF sini oladi');
+      pc = await pdfOf(cl4, cid3); ok(pc.s === 404, 'boshqa mijoz shartnomani ocha olmaydi');
+      r = await adm('GET', '/api/contracts'); ok(r.s === 200 && r.j.list.filter(c => c.id === cid3 && c.st === 'Mijoz imzoladi').length === 1 && r.j.signer === null, 'admin ro‘yxatida: mijoz imzoladi');
+      r = await cl3('GET', '/api/contracts'); ok(r.s === 403, 'mijoz shartnomalar ro‘yxatini ko‘rmaydi');
+      r = await adm('POST', '/api/contracts/' + cid3 + '/sign', { key: k3 }); ok(r.s === 403, 'admin boshqa kod bilan imzolay olmaydi');
+      r = await adm('POST', '/api/contracts/' + cid3 + '/sign', { key: ka }); ok(r.s === 200 && r.j.rec.st === 'Imzolangan' && r.j.rec.bs && r.j.rec.bs.serial && r.j.rec.drive && /drive\.google\.com|docs\.google/.test(r.j.rec.drive), 'BARLOS tomoni imzolandi, PDF Drive ga saqlandi: ' + JSON.stringify(r.j.rec && r.j.rec.drive));
+      const fin = await pdfOf(cl3, cid3); { const { PDFDocument } = require('pdf-lib'); const dd = await PDFDocument.load(fin.b); ok(dd.getPageCount() >= 10, 'imzolangan shartnoma ko‘p betli PDF: ' + dd.getPageCount()); }
+      /* avto-imzo: vakolatli imzolovchi belgilangan bo'lsa mijoz imzolashi bilan BARLOS ham imzolaydi */
+      r = await adm('POST', '/api/contracts/signer', { key: k3 }); ok(r.s === 403, 'imzolovchi sifatida faqat o‘z kodi bilan belgilanadi');
+      r = await adm('POST', '/api/contracts/signer', { key: ka }); ok(r.s === 200 && r.j.signer && r.j.signer.serial, 'avtomatik imzolovchi belgilandi');
+      r = await cl4('PUT', '/api/contracts/mine', Object.assign({}, full, { fio: 'Mijoz To‘rt', jshshir: '98765432109876' })); ok(r.s === 200, 'mijoz4 ma’lumotlari');
+      r = await cl4('POST', '/api/contracts/mine/sign', { key: k4 }); ok(r.s === 200 && r.j.auto === true && r.j.rec.st === 'Imzolangan' && r.j.rec.bs && r.j.rec.drive, 'mijoz imzolashi bilan BARLOS ham avtomatik imzoladi');
+      r = await cl4('GET', '/api/state'); ok(r.j.alog.some(a => /Shartnomangiz/.test(a.text)), 'mijozga shartnoma imzolangani haqida xabar keldi');
+      r = await adm('POST', '/api/contracts/' + r.j.alog.filter(a => /Shartnomangiz/.test(a.text))[0].text.match(/IB-\d{4}-\d{4}/)[0] + '/redo', {}); ok(r.s === 200 && r.j.rec.drive, 'Drive ga qayta yuklash ishlaydi');
+      r = await adm('DELETE', '/api/contracts/signer'); r = await adm('GET', '/api/contracts'); ok(r.j.signer === null, 'avtomatik imzolash o‘chirildi');
+    }
+    /* ---- 2.24.0: chart — yangi indikatorlar, chizma asboblari va qo'shimcha instrumentlar ---- */
+    {
+      const I = require('../public/indicators.js'), cs = []; let pp = 100; for (let i = 0; i < 80; i++) { pp += Math.sin(i / 5) * 2 + 0.3; cs.push({ open: pp - 1, high: pp + 2, low: pp - 2, close: pp, volume: 100 + i }); }
+      const lastOf = a => a[a.length - 1];
+      ok(lastOf(I.atr(cs, 14)) > 0 && lastOf(I.vwap(cs, cs.map((_, i) => i * 3600))) > 0 && lastOf(I.stoch(cs, 14, 3, 3).k) >= 0 && lastOf(I.stoch(cs, 14, 3, 3).k) <= 100 && lastOf(I.willr(cs, 14)) <= 0 && lastOf(I.adx(cs, 14, 14).adx) > 0 && lastOf(I.donch(cs, 20).upper) >= lastOf(I.donch(cs, 20).lower) && [1, -1].indexOf(lastOf(I.supertrend(cs, 10, 3).dir)) >= 0 && lastOf(I.obv(cs)) !== 0, 'yangi indikatorlar hisoblanadi');
+      r = await adm('GET', '/api/candles?aid=x:noto‘g‘ri&tf=D'); ok(r.s === 404, 'noto‘g‘ri qo‘shimcha instrument rad etildi: ' + r.s);
+      r = await adm('POST', '/api/chart', { aid: 'x:kripto:SOLUSDT', draw: [{ id: 'q1', k: 'chan', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }, { t: 3, p: 3 }], c: '#2962ff' }, { id: 'q2', k: 'measure', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#26a69a' }, { id: 'q3', k: 'hray', pts: [{ t: 1, p: 1 }], c: '#e91e63' }, { id: 'q4', k: 'arrow', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#ff9800' }, { id: 'q5', k: 'ellipse', pts: [{ t: 1, p: 1 }, { t: 2, p: 2 }], c: '#9c27b0' }, { id: 'q6', k: 'chan', pts: [{ t: 1, p: 1 }], c: '#2962ff' }] });
+      ok(r.s === 200, 'qo‘shimcha instrument uchun chizmalar saqlandi: ' + r.s);
+      r = await adm('GET', '/api/chart?aid=x:kripto:SOLUSDT'); ok(r.j.draw.length === 5 && r.j.draw.filter(d => d.k === 'chan').length === 1, 'yangi chizma turlari saqlandi (nuqtasi yetmaydigani tashlandi): ' + r.j.draw.length);
+      r = await adm('POST', '/api/chart', { aid: 'x:zzz:1', draw: [] }); ok(r.s === 404, 'noto‘g‘ri instrumentga chizma saqlanmaydi');
+      r = await adm('POST', '/api/chart', { pref: { ind: ['vwap', 'atr', 'stoch', 'cci', 'adx', 'obv', 'willr', 'mom', 'donch', 'keltner', 'supertrend', 'ema'].map((k, i) => ({ id: 'z' + i, k, on: true, p: {} })), tf: 'D', theme: 'dark', aid: 'x:yahoo:AAPL' } });
+      r = await adm('GET', '/api/chart'); ok(r.j.pref.ind.length === 12 && r.j.pref.aid === 'x:yahoo:AAPL', 'yangi indikatorlar va tanlangan instrument eslab qolinadi');
+      await adm('POST', '/api/chart', { pref: { ind: [], tf: 'D', theme: 'dark' } });
+    }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);
 });

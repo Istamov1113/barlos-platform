@@ -160,6 +160,52 @@
     return (t + (tf === 'W' ? 7 : 31) * 86400) * 1000 <= now;
   }
 
-  var Ind = { srcArr: srcArr, refSeries: refSeries, evalCond: evalCond, nextClose: nextClose, barClosed: barClosed, zoned: zoned, parts: parts, sma: sma, ema: ema, rma: rma, stdev: stdev, bb: bb, rsi: rsi, macd: macd, stochrsi: stochrsi, algobb: algobb };
+  /* ---- 2.24.0: qo'shimcha indikatorlar (cs = [{open,high,low,close,volume}], tm = vaqtlar (soniya)) ---- */
+  function col(cs, k) { return cs.map(function (x) { return x[k]; }); }
+  function hlc3(cs) { return cs.map(function (x) { return (x.high + x.low + x.close) / 3; }); }
+  function trueRange(cs) { return cs.map(function (x, i) { return i ? Math.max(x.high - x.low, Math.abs(x.high - cs[i - 1].close), Math.abs(x.low - cs[i - 1].close)) : x.high - x.low; }); }
+  function atr(cs, n) { return rma(trueRange(cs), n); }
+  function hh(a, n) { return a.map(function (_, i) { if (i < n - 1) return NA; var m = -Infinity; for (var j = i - n + 1; j <= i; j++) if (a[j] > m) m = a[j]; return m; }); }
+  function ll(a, n) { return a.map(function (_, i) { if (i < n - 1) return NA; var m = Infinity; for (var j = i - n + 1; j <= i; j++) if (a[j] < m) m = a[j]; return m; }); }
+  function vwap(cs, tm) {
+    var tp = hlc3(cs), o = [], pv = 0, v = 0, day = -1, intra = tm && tm.length > 2 && (tm[1] - tm[0]) < 86400;
+    for (var i = 0; i < cs.length; i++) {
+      var d = intra ? Math.floor(tm[i] / 86400) : 0; if (d !== day) { day = d; pv = 0; v = 0; }
+      var vol = cs[i].volume || 0; pv += tp[i] * vol; v += vol; o.push(v > 0 ? pv / v : tp[i]);
+    }
+    return o;
+  }
+  function stoch(cs, kl, sm, dl) {
+    var H = hh(col(cs, 'high'), kl), L = ll(col(cs, 'low'), kl), raw = cs.map(function (x, i) { return H[i] === H[i] && H[i] !== L[i] ? 100 * (x.close - L[i]) / (H[i] - L[i]) : (H[i] === H[i] ? 0 : NA); }), k = sma(raw, Math.max(1, sm));
+    return { k: k, d: sma(k, Math.max(1, dl)) };
+  }
+  function cci(cs, n) {
+    var tp = hlc3(cs), m = sma(tp, n);
+    return tp.map(function (v, i) { if (m[i] !== m[i]) return NA; var d = 0; for (var j = i - n + 1; j <= i; j++) d += Math.abs(tp[j] - m[i]); d /= n; return d === 0 ? 0 : (v - m[i]) / (0.015 * d); });
+  }
+  function adx(cs, n, sm) {
+    var up = [0], dn = [0], i; for (i = 1; i < cs.length; i++) { var u = cs[i].high - cs[i - 1].high, d = cs[i - 1].low - cs[i].low; up.push(u > d && u > 0 ? u : 0); dn.push(d > u && d > 0 ? d : 0); }
+    var tr = rma(trueRange(cs), n), pdi = rma(up, n).map(function (v, k) { return tr[k] ? 100 * v / tr[k] : NA; }), mdi = rma(dn, n).map(function (v, k) { return tr[k] ? 100 * v / tr[k] : NA; });
+    var dx = pdi.map(function (p, k) { var s = p + mdi[k]; return s === s ? (s === 0 ? 0 : 100 * Math.abs(p - mdi[k]) / s) : NA; });
+    return { adx: rma(dx, sm), pdi: pdi, mdi: mdi };
+  }
+  function obv(cs) { var o = [], s = 0; cs.forEach(function (x, i) { if (i) s += x.close > cs[i - 1].close ? (x.volume || 0) : x.close < cs[i - 1].close ? -(x.volume || 0) : 0; o.push(s); }); return o; }
+  function willr(cs, n) { var H = hh(col(cs, 'high'), n), L = ll(col(cs, 'low'), n); return cs.map(function (x, i) { return H[i] === H[i] && H[i] !== L[i] ? -100 * (H[i] - x.close) / (H[i] - L[i]) : NA; }); }
+  function donch(cs, n) { var u = hh(col(cs, 'high'), n), l = ll(col(cs, 'low'), n); return { upper: u, lower: l, basis: u.map(function (v, i) { return (v + l[i]) / 2; }) }; }
+  function keltner(cs, n, mult, an) { var b = ema(col(cs, 'close'), n), a = atr(cs, an); return { basis: b, upper: b.map(function (v, i) { return v + mult * a[i]; }), lower: b.map(function (v, i) { return v - mult * a[i]; }) }; }
+  function supertrend(cs, n, mult) {
+    var a = atr(cs, n), st = [], dir = [], fu = NA, fl = NA, d = 1;
+    for (var i = 0; i < cs.length; i++) {
+      if (a[i] !== a[i]) { st.push(NA); dir.push(0); continue; }
+      var hl2 = (cs[i].high + cs[i].low) / 2, u = hl2 + mult * a[i], l = hl2 - mult * a[i], pc = i ? cs[i - 1].close : cs[i].close;
+      fu = (fu !== fu || u < fu || pc > fu) ? u : fu; fl = (fl !== fl || l > fl || pc < fl) ? l : fl;
+      if (d === 1 && cs[i].close < fl) d = -1; else if (d === -1 && cs[i].close > fu) d = 1;
+      st.push(d === 1 ? fl : fu); dir.push(d);
+    }
+    return { st: st, dir: dir };
+  }
+  function mom(c, n) { return c.map(function (v, i) { return i >= n ? v - c[i - n] : NA; }); }
+
+  var Ind = { srcArr: srcArr, refSeries: refSeries, evalCond: evalCond, nextClose: nextClose, barClosed: barClosed, zoned: zoned, parts: parts, sma: sma, ema: ema, rma: rma, stdev: stdev, bb: bb, rsi: rsi, macd: macd, stochrsi: stochrsi, algobb: algobb, atr: atr, vwap: vwap, stoch: stoch, cci: cci, adx: adx, obv: obv, willr: willr, donch: donch, keltner: keltner, supertrend: supertrend, mom: mom, hlc3: hlc3 };
   if (typeof module !== 'undefined' && module.exports) module.exports = Ind; else root.Ind = Ind;
 })(typeof self !== 'undefined' ? self : this);

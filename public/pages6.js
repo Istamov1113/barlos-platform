@@ -78,7 +78,7 @@
   function startEdit(id) {
     return Promise.all([B.api('GET', '/api/reports'), B.api('GET', '/api/reports/' + id + '/doc').catch(function () { return null; })]).then(function (a) {
       var rec = (a[0].list || []).filter(function (x) { return x.id === id; })[0]; if (!rec) throw new Error('Hujjat topilmadi.');
-      E = { id: id, rec: rec, blocks: a[1] ? a[1].blocks : [], dirty: false, busy: '', mode: a[1] && rec.status === 'Qoralama' ? 'edit' : 'view', tab: rec.pdfAt ? 'pdf' : 'edit', ov: ov(), ts: Date.now() }; build();
+      E = { id: id, rec: rec, blocks: a[1] ? a[1].blocks : [], dirty: false, busy: '', mode: a[1] && rec.status === 'Qoralama' ? 'edit' : 'view', tab: rec.pdfAt ? 'pdf' : 'edit', ov: ov(), ts: Date.now() }; build(); if (E.mode === 'edit' && !rec.pdfAt && !rec.gdoc) save();
     }).catch(function (x) { msg(x.message); });
   }
   function onInput(e) {
