@@ -9,32 +9,39 @@
   var KINDS = [
     ['in', 'Pul kirdi', 'Mijoz hisobiga pul tushdi', '+'], ['out', 'Pul chiqdi', 'Mijozga pul qaytarildi', '−'],
     ['buy', 'Aktiv sotib olindi', 'BTC, aksiya, omonat va h.k.', '⬇'], ['sell', 'Aktiv sotildi', 'Aktiv sotildi, pul qaytdi', '⬆'],
-    ['swap', 'Pul almashtirildi', 'Masalan: so‘m → USDT', '⇄'], ['inc', 'Foiz / dividend tushdi', 'Foiz, dividend yoki kupon', '%']
+    ['swap', 'Pul almashtirildi', 'Masalan: so‘m → USDT', '⇄'], ['move', 'Birjalar orasida o‘tkazma', 'Masalan: Bank → Binance (ichki tranzaksiya)', '⇆'], ['inc', 'Foiz / dividend tushdi', 'Foiz, dividend yoki kupon', '%']
   ];
   var KN = {}; KINDS.forEach(function (k) { KN[k[0]] = k[1]; });
 
   function assets() { return D().assets.filter(function (a) { return !a.archived; }); }
   function cashA() { return Core.cashAsset(B.S()); }
-  function defAid(kind) { var l = assets(), c = cashA(); if ((kind === 'in' || kind === 'out') && c) return c.id; var nc = l.filter(function (a) { return a.group !== 'naqd'; })[0]; return (nc || l[0] || {}).id; }
+  function defAid(kind) { var l = assets(), c = cashA(); if ((kind === 'in' || kind === 'out' || kind === 'move') && c) return c.id; var nc = l.filter(function (a) { return a.group !== 'naqd'; })[0]; return (nc || l[0] || {}).id; }
   function curAid() { return ST.f.am_aid || defAid(W.kind); }
+  function venues() { return Core.venueList(B.S()); }
+  function mvFrom() { var v = venues(); return (ST.f.am_fromNew || '').trim() || ST.f.am_from || (v.indexOf('Bank') >= 0 ? 'Bank' : v[0]); }
+  function mvTo() { var f = mvFrom().toLowerCase(), v = venues().filter(function (q) { return q.toLowerCase() !== f; }); return (ST.f.am_toNew || '').trim() || ST.f.am_to || v[0]; }
+  function vq(a, x, v) { return x ? (((Core.byVenue(B.S(), a.id).q[x.id] || {})[v]) || 0) : 0; }
   function accList() { return D().accounts.filter(function (a) { return !a.archived; }); }
 
-  B.amalOpen = function (accId, kind) { W.open = true; W.kind = kind || ''; W.plan = null; W.sel = {}; if (accId) W.sel[accId] = true; ['am_aid', 'am_total', 'am_price', 'am_fee', 'am_feeAsset', 'am_note', 'am_t', 'am_settle', 'am_itype'].forEach(function (k) { delete ST.f[k]; }); ST.page = 'amal'; };
+  B.amalOpen = function (accId, kind) { W.open = true; W.kind = kind || ''; W.plan = null; W.sel = {}; if (accId) W.sel[accId] = true; ['am_aid', 'am_total', 'am_price', 'am_fee', 'am_feeAsset', 'am_note', 'am_t', 'am_settle', 'am_itype', 'am_pay', 'am_from', 'am_to', 'am_fromNew', 'am_toNew'].forEach(function (k) { delete ST.f[k]; }); ST.page = 'amal'; };
   B.acts.amalopen = function (el) { B.amalOpen(el.getAttribute('data-a') || '', el.getAttribute('data-k') || ''); };
   B.acts.amalclose = function () { W.open = false; W.plan = null; };
-  B.acts.amkind = function (el) { W.kind = el.getAttribute('data-v'); W.plan = null; delete ST.f.am_aid; delete ST.f.am_price; };
-  B.acts.amback = function () { W.kind = ''; W.plan = null; };
+  B.acts.amkind = function (el) { W.kind = el.getAttribute('data-v'); W.plan = null; ['am_aid', 'am_price', 'am_fee', 'am_feeAsset', 'am_total', 'am_pay', 'am_from', 'am_to', 'am_fromNew', 'am_toNew', 'am_itype', 'am_settle'].forEach(function (k) { delete ST.f[k]; }); };
+  B.acts.amback = function () { W.kind = ''; W.plan = null; ['am_fee', 'am_feeAsset', 'am_total', 'am_pay'].forEach(function (k) { delete ST.f[k]; }); };
   B.acts.amsel = function (el) { var id = el.getAttribute('data-v'); W.sel[id] = !W.sel[id]; W.plan = null; };
   B.acts.amall = function (el) { var on = el.getAttribute('data-v') === '1'; W.sel = {}; if (on) accList().forEach(function (a) { W.sel[a.id] = true; }); W.plan = null; };
   B.acts.amtab = function (el) { ST.amTab = el.getAttribute('data-v'); };
   B.onbind['am_aid'] = function () { delete ST.f.am_price; W.plan = null; B.rerender(); };
   B.onbind['am_itype'] = function () { W.plan = null; };
+  B.onbind['am_pay'] = function () { W.plan = null; B.rerender(); };
+  B.onbind['am_from'] = function () { W.plan = null; B.rerender(); };
+  B.onbind['am_fromNew'] = function () { W.plan = null; B.rerender(); };
 
   function body() {
     var ids = Object.keys(W.sel).filter(function (k) { return W.sel[k]; }), x = assets().filter(function (a) { return a.id === curAid(); })[0];
     var price = ST.f.am_price != null && ST.f.am_price !== '' ? ST.f.am_price : (x && x.group !== 'naqd' ? x.price : 1);
     var t = ST.f.am_t ? new Date(ST.f.am_t).getTime() : undefined;
-    return { kind: W.kind, accs: ids, aid: curAid(), total: ST.f.am_total, price: price, t: t, fee: ST.f.am_fee, feeAsset: ST.f.am_feeAsset || undefined, settle: ST.f.am_settle || undefined, note: ST.f.am_note, itype: ST.f.am_itype || 'FOIZ' };
+    return { kind: W.kind, accs: ids, aid: curAid(), total: ST.f.am_total, price: price, t: t, fee: ST.f.am_fee, feeAsset: ST.f.am_feeAsset || undefined, settle: ST.f.am_settle || undefined, note: ST.f.am_note, itype: ST.f.am_itype || 'FOIZ', pay: ST.f.am_pay || undefined, from: mvFrom(), to: mvTo() }; 
   }
   B.acts.ampreview = function () {
     return B.api('POST', '/api/amal/preview', body()).then(function (r) { W.plan = r; B.rerender(); }).catch(function (e) { W.plan = null; B.toast ? B.toast(e.message, true) : alert(e.message); B.rerender(); });
@@ -54,19 +61,31 @@
       return h + step(1, 'Nima bo‘ldi?', '<div class="form-grid">' + KINDS.map(function (k) { return '<button class="btn ghost" style="text-align:left;padding:14px" data-act="amkind" data-v="' + k[0] + '"><b>' + k[3] + ' ' + k[1] + '</b><br><span class="muted mini">' + k[2] + '</span></button>'; }).join('') + '</div>') + '</section>';
     }
     if (W.kind === 'swap') return h + '<p class="sub">Tanlangan hisoblardan summa ularda mavjud qoldiqqa qarab ulushga bo‘linadi. Pastda natijani ko‘rib, keyin tasdiqlaysiz.</p>' + B.xferCard(true) + '</section>';
-    var x = assets().filter(function (a) { return a.id === curAid(); })[0], k = W.kind, cash = k === 'in' || k === 'out';
+    var x = assets().filter(function (a) { return a.id === curAid(); })[0], k = W.kind, cash = k === 'in' || k === 'out' || k === 'move';
     /* 2-qadam: hisoblar */
     var rows = accList().map(function (a) {
       var it = x ? B.view(a).items.filter(function (i) { return i.x.id === x.id; })[0] : null, on = !!W.sel[a.id];
-      return '<tr class="rowlink" data-act="amsel" data-v="' + a.id + '"><td style="width:34px"><input type="checkbox"' + (on ? ' checked' : '') + ' style="pointer-events:none" tabindex="-1"></td><td><b>' + esc(a.owner) + '</b> <span class="muted">· ' + esc(a.name) + '</span></td><td class="n">' + (x ? nf(it ? it.qty : 0, 2) + ' ' + esc(x.sym) : '') + '</td></tr>';
+      return '<tr class="rowlink" data-act="amsel" data-v="' + a.id + '"><td style="width:34px"><input type="checkbox"' + (on ? ' checked' : '') + ' style="pointer-events:none" tabindex="-1"></td><td><b>' + esc(a.owner) + '</b> <span class="muted">· ' + esc(a.name) + '</span></td><td class="n">' + (x ? nf(W.kind === 'move' ? vq(a, x, body().from) : (it ? it.qty : 0), 2) + ' ' + esc(x.sym) : '') + '</td></tr>';
     }).join('');
-    h += step(2, 'Kimning hisobiga?', '<div class="row"><button class="btn ghost small" data-act="amall" data-v="1">Hammasi</button><button class="btn ghost small" data-act="amall" data-v="0">Tozalash</button><span class="muted mini">Bir nechtasi tanlansa summa hisoblardagi qoldiq (yoki hisob qiymati) ulushiga qarab bo‘linadi.</span></div><div class="tw"><table style="min-width:360px"><tbody>' + rows + '</tbody></table></div>');
+    h += step(2, (k === 'move' ? 'Kimning mablag‘i ko‘chiriladi? (ro‘yxatda — tanlangan joydagi qoldiq)' : 'Kimning hisobiga?'), '<div class="row"><button class="btn ghost small" data-act="amall" data-v="1">Hammasi</button><button class="btn ghost small" data-act="amall" data-v="0">Tozalash</button><span class="muted mini">Bir nechtasi tanlansa summa hisoblardagi qoldiq (yoki hisob qiymati) ulushiga qarab bo‘linadi.</span></div><div class="tw"><table style="min-width:360px"><tbody>' + rows + '</tbody></table></div>');
     /* 3-qadam: raqamlar */
     var opts = assets().sort(function (a, b) { return (b.group === 'naqd') - (a.group === 'naqd'); }).map(function (a) { return [a.id, a.sym + ' — ' + a.name]; });
     var price = ST.f.am_price != null ? ST.f.am_price : (x && x.price != null ? x.price : '');
     var grid = fld(cash ? 'Qaysi pul' : 'Aktiv', sel('am_aid', opts, curAid())) + fld('Jami miqdor' + (x ? ' (' + esc(x.sym) + ')' : ''), '<input type="number" step="any" min="0"' + bind('am_total') + '>');
+    if (k === 'move' && x) {
+      var vs = venues(), vopt = vs.map(function (v) { return [v, v]; }), bd = body(), fas = [], seen = {};
+      [x.sym].concat(assets().sort(function (a, b) { return (b.group === 'naqd') - (a.group === 'naqd'); }).map(function (a) { return a.sym; })).forEach(function (q) { if (!seen[q]) { seen[q] = 1; fas.push([q, q === x.sym ? q + ' (o‘tkazilayotgan aktivning o‘zida)' : q]); } });
+      grid = fld('Qaysi aktiv', sel('am_aid', opts, curAid())) + fld('Qayerdan', sel('am_from', vopt, bd.from)) + fld('yoki yangi joy nomi', '<input type="text" placeholder="ixtiyoriy"' + bind('am_fromNew') + '>') +
+        fld('Qayerga', sel('am_to', vopt, bd.to)) + fld('yoki yangi joy nomi', '<input type="text" placeholder="ixtiyoriy"' + bind('am_toNew') + '>') +
+        fld('Jo‘natilgan miqdor (' + esc(x.sym) + ')', '<input type="number" step="any" min="0"' + bind('am_total') + '>') +
+        fld('Komissiya', '<input type="number" step="any" min="0"' + bind('am_fee') + '>') + fld('Komissiya aktivi', sel('am_feeAsset', fas, ST.f.am_feeAsset || x.sym));
+    }
     if (k === 'buy' || k === 'sell') grid += fld('Narx (' + (x ? x.curr : '') + ')', '<input type="number" step="any" min="0" data-bind="am_price" value="' + esc(price) + '">');
-    if (k === 'inc') grid += fld('Turi', sel('am_itype', [['FOIZ', 'Foiz'], ['DIVIDEND', 'Dividend'], ['KUPON', 'Kupon']], ST.f.am_itype || 'FOIZ'));
+    if (k === 'inc') {
+      var po = ST.f.am_pay ? assets().filter(function (a) { return a.id === ST.f.am_pay; })[0] : null, popts = [['', (x ? x.sym : 'Aktiv') + ' — aktivning o‘zida (miqdori aktivga qo‘shiladi)']].concat(assets().filter(function (a) { return !x || a.id !== x.id; }).sort(function (a, b) { return (b.group === 'naqd') - (a.group === 'naqd'); }).map(function (a) { return [a.id, a.sym + ' — ' + a.name + (a.group === 'naqd' ? ' (naqd pul)' : '')]; }));
+      grid = fld('Daromad qaysi aktivdan', sel('am_aid', opts, curAid())) + fld('Turi', sel('am_itype', [['FOIZ', 'Foiz'], ['DIVIDEND', 'Dividend'], ['KUPON', 'Kupon']], ST.f.am_itype || 'FOIZ')) +
+        fld('Qaysi aktivda tushdi', sel('am_pay', popts, ST.f.am_pay || '')) + fld('Jami miqdor (' + esc(po ? po.sym : (x ? x.sym : '')) + ')', '<input type="number" step="any" min="0"' + bind('am_total') + '>');
+    }
     if ((k === 'buy' || k === 'sell') && x) {
       var vn = Core.venueOf(x), fc = Core.feeCfg(B.S(), vn), dcur = Core.feeCur(B.S(), x, k === 'buy' ? 'BUY' : 'SELL', vn), curNm = { UZS: 'so‘m (UZS)', USD: 'dollar (USD)', USDT: 'USDT' };
       var fo = [['', 'Birjaning odatiy valyutasi: ' + (dcur === x.sym ? x.sym + ' (aktivning o‘zida)' : (curNm[dcur] || dcur))], ['UZS', 'So‘m (UZS)'], ['USD', 'Dollar (USD)'], ['USDT', 'USDT'], [x.sym, x.sym + ' (aktivning o‘zida)']];
@@ -90,8 +109,9 @@
   function pageAmal() {
     if (!B.isStaff()) return '';
     var tab = ST.amTab || 'list', tabs = [['list', 'Tranzaksiyalar'], ['req', 'So‘rovlar va mablag‘lar']];
-    var h = '<div class="stack"><div class="row sb" style="flex-wrap:wrap;gap:8px"><div class="seg tabs" role="tablist">' + tabs.map(function (t) { return '<button data-act="amtab" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + (W.open ? '' : '<button class="btn" data-act="amalopen">＋ Yangi amal</button>') + '</div>';
+    var h = '<div class="stack"><div class="row sb" style="flex-wrap:wrap;gap:8px"><div class="seg tabs" role="tablist">' + tabs.map(function (t) { return '<button data-act="amtab" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + '<span class="row" style="gap:8px"><button class="btn ghost" data-act="impopen">⬆ Excel’dan kiritish</button>' + (W.open ? '' : '<button class="btn" data-act="amalopen">＋ Yangi amal</button>') + '</span></div>';
     if (W.open) h += wizard();
+    if (B.importCard) h += B.importCard();
     return h + (tab === 'req' ? B.pages.funds() : B.pages.tranz()) + '</div>';
   }
 

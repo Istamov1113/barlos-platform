@@ -54,6 +54,28 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.25.0: Mijozlar mablag'i joylashuvi (birjalar bo'yicha), birjalar orasida o'tkazma, Excel'dan kiritish, daromad boshqa aktivda
+
+**Hammasi o'z kompyuteringizda (localhost) ishlaydi.**
+
+1. **Mijozlar mablag'i joylashuvi (Amallar → So'rovlar va mablag'lar).** Endi har bir birja/bankda aynan qaysi aktiv turganini ko'rsatadi: Bitget, Binance, Jet.uz, Multicard, Bank, IBKR… Birjada USDT ham, so'm ham, aksiya ham bo'lishi mumkin. Tepada **jami summa**; ustiga bossangiz kartochka ochiladi:
+   - umumiy ma'lumot (jami qiymat, ulushi, pul qismi, aktivlar va mijozlar soni, PnL), joy tanlash tugmalari va so'm/USD almashtirgich;
+   - aktivlar jadvali: Aktiv · Hajm · Kapital · Narx · O'rt. narx · PnL · % · Ulush, yonida ulushlar diagrammasi;
+   - **mijozlar jadvali:** yuqoridan pastga mijozlar, chapdan o'ngga shu joydagi aktivlar miqdori.
+   - Joylar tranzaksiyadagi «birja» maydonidan hisoblanadi, shuning uchun eski ma'lumotlar o'zgarmaydi. Eski yozuvlarda birja noaniq bo'lsa, kerakli joyga «o'tkazma» qilib to'g'rilab olasiz. Joylar yig'indisi har doim hisoblardagi umumiy qoldiqqa teng.
+2. **Birjalar orasida o'tkazma (ichki tranzaksiya).** Yangi amal → «Birjalar orasida o'tkazma»: qayerdan, qayerga, aktiv, jo'natilgan miqdor, komissiya va **komissiya aktivi** (siz tanlaysiz: o'tkazilayotgan aktivning o'zi, UZS, USDT va h.k.). Masalan: Bank → Binance, UZS, 505 000, komissiya 5 000 UZS → Binance'ga 500 000 boradi, mijozlardan jami 5 000 so'm komissiya yechiladi. Summa tanlangan mijozlarga shu joydagi qoldig'iga qarab bo'linadi. Yangi birja nomini ham yozish mumkin.
+   - Kirim/chiqim endi komissiyani hisobga oladi (kirimda komissiya summa ichida: 180 000 yuborildi, komissiya 3 600 → hisobga 176 400).
+3. **Excel / CSV dan tranzaksiyalar (Amallar → «Excel'dan kiritish»).** Ustunlar: `ID · Cripto · Stable · Date · buy/sell · Order/market · Price · Amount · Total · fee · fee kripto · Exchange`. .xlsx yoki .csv faylni tanlang, yoki Excel'dan jadvalni nusxalab qo'ying. «Namuna fayl» tugmasi tayyor namunani beradi.
+   - Fayldagi qator mijozsiz (firma bitimi) bo'lgani uchun u tanlangan mijoz hisoblariga bo'linadi: xarid — hisobdagi hisob-kitob puli (Stable) ulushiga, sotish/yechish — aktiv qoldig'iga, kirim — hisob qiymatiga qarab.
+   - **Cripto ustunida pul bo'lsa** (USD, UZS…) — bu almashtirish: masalan `USD / UZS / BUY` = so'mga dollar sotib olindi.
+   - Qatorlar sanasi bo'yicha tartiblanadi (kirim xariddan oldin bo'lsin). Aktiv saytda oldindan qo'shilgan bo'lishi kerak (belgisi fayldagi bilan bir xil). Bir xil ID + birja ikkinchi marta yozilmaydi (takrorlar ko'rsatiladi). Xatoli qator o'tkazib yuboriladi, qolganlari yoziladi. Tasdiqlamaguncha hech narsa yozilmaydi.
+   - Vaqt Toshkent vaqti (UTC+5) deb olinadi. Komissiya «fee kripto» ustunidagi aktivda olinadi (SPYon, UZS…).
+4. **Foiz / dividend / kupon boshqa aktivda tushishi.** Yangi amal → «Foiz / dividend tushdi»: «Daromad qaysi aktivdan» (masalan AAPL) va yangi **«Qaysi aktivda tushdi»** (masalan UZS yoki AAPL'ning o'zi). Miqdor shu aktivda kiritiladi. Tushgan aktivga qo'shiladi, daromad hisobotlarda (dividend/foiz/kupon) so'mga aylantirilib hisoblanadi. Omonat foizi so'mda to'lansa, omonat summasiga qo'shilmaydi. Tanlamasangiz — eskicha (aktivning o'zida).
+
+**Sinalmagan joylar:** haqiqiy birjalar bilan ulanish bu yerda sinalmagan. Excel fayl o'qish .xlsx va matn bilan tekshirildi (Excel/LibreOffice'da saqlangan oddiy fayllar). Eski .xls formatini Excel'da .xlsx qilib saqlang.
+
+---
+
 ## 2.24.0: Hisobotlar (o'chirish, Google Docs), shartnoma + elektron imzo, bitim PDF, yangi chart
 
 **Faqat o'z kompyuteringizda (localhost) ishlatsangiz ham hammasi ishlaydi.** Saytga ochiq havola kerak emas.

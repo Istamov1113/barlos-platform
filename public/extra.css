@@ -128,3 +128,14 @@ th.sortable:hover{color:var(--ink)}
 .qm-pop{position:absolute;z-index:3000;background:var(--surface-2,var(--surface));color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.55;font-weight:400;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 
 #repEd .re-gd,#repEd .re-gd b,#repEd .re-gd .sub{color:#2a2415}#repEd .re-gd a{color:#6b4a00;font-weight:600}
+
+/* 2.25.0: joylashuv kartochkasi */
+.vtot{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:1px solid var(--line);border-radius:14px;background:var(--surface2);padding:12px 16px;cursor:pointer;color:inherit;font:inherit}
+.vtot:hover{border-color:var(--accent)}
+.vtot small{color:var(--muted)}.vtot b{font-size:26px;line-height:1.15}
+.vbadge{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:var(--accent-soft);border:1px solid var(--accent);font-weight:700;letter-spacing:.5px;flex:none}
+.vgrid{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.vdon{flex:0 0 auto;margin-inline:auto}
+.vdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.vgrid .asset-cell,.vmx .asset-cell{display:inline-flex;vertical-align:middle}
+.vmx td:first-child,.vmx th:first-child{position:sticky;left:0;background:var(--bg);z-index:1}

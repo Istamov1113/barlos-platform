@@ -33,8 +33,8 @@
   function tone(v) { return v > 0 ? 'good' : v < 0 ? 'bad' : ''; }
   function signed(v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + money(Math.abs(v)); }
 
-  var SIDE = { BUY: ['Sotib olish', 'in'], SELL: ['Sotish', 'out'], DEPOZIT: ['Kirim', 'in'], WITHDRAW: ['Chiqim', 'out'], TRANSFER: ['O‘tkazma', 'out'], DIVIDEND: ['Dividend', 'in'], FOIZ: ['Foiz', 'in'], KUPON: ['Kupon', 'in'], FEE: ['Xizmat haqi', 'out'] };
-  var TF = { all: ['Hammasi', null], trade: ['Savdo', ['BUY', 'SELL']], inc: ['Daromad', ['FOIZ', 'DIVIDEND', 'KUPON']], flow: ['Kirim/chiqim', ['DEPOZIT', 'WITHDRAW', 'TRANSFER', 'FEE']] };
+  var SIDE = { BUY: ['Sotib olish', 'in'], SELL: ['Sotish', 'out'], DEPOZIT: ['Kirim', 'in'], WITHDRAW: ['Chiqim', 'out'], TRANSFER: ['O‘tkazma', 'out'], DIVIDEND: ['Dividend', 'in'], FOIZ: ['Foiz', 'in'], KUPON: ['Kupon', 'in'], FEE: ['Xizmat haqi', 'out'], MOVE: ['Ko‘chirish', 'out'] };
+  var TF = { all: ['Hammasi', null], trade: ['Savdo', ['BUY', 'SELL']], inc: ['Daromad', ['FOIZ', 'DIVIDEND', 'KUPON']], flow: ['Kirim/chiqim', ['DEPOZIT', 'WITHDRAW', 'TRANSFER', 'FEE', 'MOVE']] };
   function pairOf(x) { var q = x.curr === 'UZS' ? 'UZS' : (x.group === 'kripto' || x.group === 'metall' ? 'USDT' : 'USD'); return x.group === 'omonat' || x.group === 'naqd' ? x.sym : x.sym + '/' + q; }
   /* Binance buyurtmalar tarixi ko'rinishidagi jadval */
   function txBook(accs, x, f) {
@@ -47,7 +47,7 @@
     list.forEach(function (t) {
       var s = SIDE[t.type] || [t.type, 'in'], toIn = t.type === 'TRANSFER' && t.to === x.id, side = toIn ? 'in' : s[1], lab = toIn ? 'O‘tkazma (kirim)' : s[0];
       var qty = toIn ? t.toAmount : t.amount, px = t.price, tot = (t.type === 'KUPON') ? t.amount : (qty || 0) * (px != null ? px : 1);
-      var fee = t.fee ? nf(t.fee, 8) + ' ' + esc(t.feeAsset || '') : '—';
+      var fee = t.fee ? nf(t.fee, 8) + ' ' + esc(t.feeAsset || '') : '—', pyA = t.pay ? Core.assetMap(S)[t.pay] : null; if (pyA) lab += ' → ' + pyA.sym;
       h += '<tr><td class="mono"><span class="dbar ' + side + '"></span>' + tm(t.t) + '</td><td><b>' + esc(pairOf(x)) + '</b></td><td><span class="sd ' + side + '">' + lab + '</span></td><td class="n">' + (px != null && t.type !== 'TRANSFER' && x.group !== 'omonat' && x.group !== 'naqd' ? B.pxStr(x, px) : '—') + '</td><td class="n">' + B.qtyStr(x, qty) + '</td><td class="n">' + (x.curr === 'UZS' || x.group === 'omonat' ? nf(tot, 2) + ' so‘m' : nf(tot, 2) + ' ' + x.curr) + '</td><td class="n">' + fee + '</td>' + (staff ? '<td>' + esc(aname[t.acc] || t.acc) + '</td>' : '') + '<td><span class="pill ok">Bajarildi</span><div class="muted mini">' + esc(t.id) + '</div></td></tr>';
     });
     return h + '</tbody></table></div>';
@@ -105,7 +105,7 @@
     var tot = per.reduce(function (s, p) { return s + p.total; }, 0), paid = per.reduce(function (s, p) { return s + p.paid; }, 0), unpaid = per.reduce(function (s, p) { return s + p.unpaid; }, 0), days = per.reduce(function (s, p) { return Math.max(s, p.days); }, 0);
     var map = {}, firstD = null; per.forEach(function (p) { p.rows.forEach(function (r) { var o = map[r.d] || (map[r.d] = { d: r.d, S: 0, fk: 0, dep: 0, wd: 0, bal: 0, acc: 0 }); ['S', 'fk', 'dep', 'wd', 'bal', 'acc'].forEach(function (k) { o[k] += r[k]; }); }); });
     var rows = Object.keys(map).sort().map(function (k) { return map[k]; }), txs = Core.assetTx(S, accs, x), payBy = {};
-    txs.forEach(function (t) { if (t.type === 'FOIZ' || t.type === 'KUPON') payBy[dayOf(t.t)] = (payBy[dayOf(t.t)] || 0) + t.amount; });
+    txs.forEach(function (t) { if (t.type === 'FOIZ' || t.type === 'KUPON') payBy[dayOf(t.t)] = (payBy[dayOf(t.t)] || 0) + (t.pay ? (Core.payAm(S, t, x.id) || 0) : t.amount); });
     var cum = 0; rows.forEach(function (r) { cum += payBy[r.d] || 0; r.unp = Math.max(0, r.acc - cum); r.pay = payBy[r.d] || 0; });
     var dpay = x.dpay === 'monthly' ? 'Har oy bir marta (boshlanish kunining ertasi)' : 'To‘lov signali yo‘q';
     h += '<h3>Omonat shartlari</h3>' + kv([['Yillik foiz stavkasi', pct(+x.rate || 0, 2)], ['Foiz to‘lovi', dpay], ['Boshlanish sanasi', x.dstart ? dmy(x.dstart) : (rows[0] ? dmy(rows[0].d) : '—')], ['To‘langan foiz', 'omonat qoldig‘iga qo‘shiladi'], ['Hisoblash', 'qoldiq × stavka ÷ 365 (kunlik)'], ['Soliq', 'omonat foizidan soliq hisoblanmaydi']]);

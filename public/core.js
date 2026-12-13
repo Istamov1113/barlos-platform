@@ -13,7 +13,7 @@
   };
   var GKEYS = Object.keys(GROUPS);
   var STATUS = { STRONG_SELL: 'STRONG SELL', SELL: 'SELL', HOLD: 'HOLD', BUY: 'BUY', STRONG_BUY: 'STRONG BUY' };
-  var TYPES = ['BUY', 'SELL', 'DEPOZIT', 'WITHDRAW', 'FOIZ', 'DIVIDEND', 'KUPON', 'TRANSFER', 'FEE'];   /* FEE = chorak oxirida undiriladigan xizmat haqi (pul oqimi emas, natijani kamaytiradi) */
+  var TYPES = ['BUY', 'SELL', 'DEPOZIT', 'WITHDRAW', 'FOIZ', 'DIVIDEND', 'KUPON', 'TRANSFER', 'FEE', 'MOVE'];   /* MOVE = birjalar/banklar orasida o'tkazma (aktiv bir joydan ikkinchisiga; faqat komissiya kamayadi). FEE = chorak oxirida undiriladigan xizmat haqi (pul oqimi emas, natijani kamaytiradi) */
   var BENCHC = { rate: 25, pay: 'none' }, BENCH_RATE = 1.25, FEE = 0.10;
   var SET = { nBase: 3, nHold: 5, nSell: 7 };
 
@@ -40,7 +40,7 @@
 
   /* Komissiya birjaga qarab: stavka (%) va valyuta. Jet.uz — doim so'mda; Bitget/Binance — AUTO (sotib olishda aktivning o'zida,
      sotishda USDT); IBKR — USD. Admin Sozlamalarda o'zgartiradi (S.fees). cur: AUTO | UZS | USD | USDT */
-  var FEE_DEF = { 'Jet.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' }, Bank: { rate: 0, cur: 'UZS' } };
+  var FEE_DEF = { 'Jet.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' }, Bank: { rate: 0, cur: 'UZS' }, Multicard: { rate: 0.99, cur: 'UZS' } };
   var FEE_CUR = ['AUTO', 'UZS', 'USD', 'USDT'];
   function feeCfg(S, venue) {
     var c = (S && S.fees && S.fees[venue]) || {}, d = FEE_DEF[venue] || { rate: 0.1, cur: 'AUTO' };
@@ -71,6 +71,13 @@
     return { feeIn: 0, feeUzs: t.fee * fx };
   }
 
+  /* Komissiya aktivning o'zida emas, boshqa aktivda (masalan USDT yoki UZS) olingan bo'lsa — o'sha aktiv (naqd birinchi) */
+  function feeAsOther(am, x, t) {
+    if (!t.fee || !t.feeAsset || t.feeAsset === x.sym) return null;
+    var l = Object.keys(am).map(function (k) { return am[k]; }).filter(function (a) { return a.sym === t.feeAsset && !a.archived; });
+    return l.filter(function (a) { return a.group === 'naqd'; })[0] || l[0] || null;
+  }
+
   /* Hisob pozitsiyasi: tranzaksiyalar jurnalidan miqdorlar, o'rtacha narx va pul oqimlari */
   function position(S, accId) {
     var am = assetMap(S), q = {}, flows = [], av = {}, aq = {}, has = {}, income = 0;
@@ -81,8 +88,11 @@
         var fx = fxOf(S, x.curr), fs = feeSplit(S, t, x, am), feeIn = fs.feeIn, feeUzs = fs.feeUzs;
         var st = settleAsset(S, x, t), useCash = st && t.cash !== false;
         function cu(uzs) { return uzs / ((fxOf(S, st.curr) || 1) * (st.price || 1)); }
-        if (t.type === 'DEPOZIT') { add(x.id, t.amount); flows.push({ t: t.t, uzs: t.uzs || 0 }); }
-        else if (t.type === 'WITHDRAW') { add(x.id, -t.amount); flows.push({ t: t.t, uzs: -(t.uzs || 0) }); }
+        var po = t.pay ? am[t.pay] : null; if (po && po.id === x.id) po = null;      /* foiz/dividend/kupon boshqa aktivda tushgan bo'lsa */
+        function feeOth(sign) { var o = feeAsOther(am, x, t); if (o) add(o.id, sign * t.fee); }
+        if (t.type === 'DEPOZIT') { add(x.id, t.amount - feeIn); feeOth(-1); flows.push({ t: t.t, uzs: t.uzs || 0 }); }
+        else if (t.type === 'WITHDRAW') { add(x.id, -t.amount - feeIn); feeOth(-1); flows.push({ t: t.t, uzs: -(t.uzs || 0) }); }
+        else if (t.type === 'MOVE') { add(x.id, -feeIn); feeOth(-1); }      /* aktiv joyini almashtiradi; faqat komissiya kamayadi */
         else if (t.type === 'FEE') { add(x.id, -t.amount); }
         else if (t.type === 'TRANSFER') { add(x.id, -t.amount - (t.xfee || 0)); if (t.to) add(t.to, t.toAmount || 0); }
         else if (t.type === 'BUY') {
@@ -92,6 +102,8 @@
         } else if (t.type === 'SELL') {
           aq[x.id] = (aq[x.id] || 0) - t.amount - feeIn;
           add(x.id, -t.amount - feeIn); if (useCash) add(st.id, cu(t.amount * t.price * fx - feeUzs));
+        } else if (po && (t.type === 'DIVIDEND' || t.type === 'FOIZ' || t.type === 'KUPON')) {
+          add(po.id, t.amount); income += t.amount * (fxOf(S, po.curr) || 1) * (po.price || 1);
         } else if (t.type === 'DIVIDEND' || t.type === 'FOIZ') {
           var a1 = av[x.id] || 0, q1 = aq[x.id] || 0;
           if (q1 + t.amount > 0) av[x.id] = (a1 * q1) / (q1 + t.amount);
@@ -101,6 +113,77 @@
     var avg = {};
     Object.keys(av).forEach(function (id) { var x = am[id]; avg[id] = (has[id] && av[id] > 0 && x.group !== 'naqd' && x.group !== 'omonat') ? av[id] : null; });
     return { q: q, avg: avg, flows: flows, income: income };
+  }
+
+  /* ---------- Joylashuv: aktivlar qaysi birja/bankda turibdi ----------
+     Har bir tranzaksiyada `ex` (birja) bor. Aktiv shu joyga tushadi/shu joydan chiqadi. Birjada yetmasa (eski ma'lumotlar), avval shu birjadan,
+     keyin qolgan joylardan (eng kattasidan) olinadi — shu sababli jami har doim position() bilan bir xil bo'ladi. MOVE — joylar orasida ko'chirish. */
+  function exParts(ex) { var p = String(ex || '').split(/\s*(?:→|->)\s*/); return { from: p[0] || '', to: p[1] || p[0] || '' }; }
+  function byVenue(S, accId) {
+    var am = assetMap(S), vq = {}, av = {}, bq = {};
+    function q(id) { return vq[id] || (vq[id] = {}); }
+    function addV(id, v, d) { q(id)[v] = (q(id)[v] || 0) + d; }
+    /* avval `pref` joydan, keyin boshqalardan; qanchasi qaysi joydan olinganini qaytaradi: [{v, d, f}] (f — shu joy qoldig'ining ulushi) */
+    function take(id, pref, d) {
+      var m = q(id), out = [], rest = d, v, k;
+      function from(venue, lim) {
+        var have = Math.max(m[venue] || 0, 0), tk = Math.min(rest, lim == null ? have : Math.min(have, lim)); if (tk <= 0) return;
+        out.push({ v: venue, d: tk, f: have > 0 ? tk / have : 0 }); m[venue] = (m[venue] || 0) - tk; rest -= tk;
+      }
+      from(pref);
+      Object.keys(m).filter(function (k2) { return k2 !== pref && m[k2] > 0; }).sort(function (a, b) { return m[b] - m[a]; }).forEach(function (k2) { if (rest > 1e-15) from(k2); });
+      if (rest > 1e-15) { m[pref] = (m[pref] || 0) - rest; out.push({ v: pref, d: rest, f: 0 }); }
+      return out;
+    }
+    function buyAvg(id, v, price, qty) { var a = (av[id] = av[id] || {}), b = (bq[id] = bq[id] || {}), b0 = b[v] || 0; a[v] = ((a[v] || 0) * b0 + price * qty) / (b0 + qty); b[v] = b0 + qty; }
+    function shrink(id, tk) { tk.forEach(function (o) { if (o.f > 0 && bq[id] && bq[id][o.v]) bq[id][o.v] = bq[id][o.v] * (1 - o.f); }); }
+    S.tx.filter(function (t) { return t.acc === accId && t.status === 'Bajarildi'; })
+      .sort(function (a, b) { return a.t - b.t; }).forEach(function (t) {
+        var x = am[t.aid]; if (!x) return;
+        var fx = fxOf(S, x.curr), fs = feeSplit(S, t, x, am), feeIn = fs.feeIn, feeUzs = fs.feeUzs, ex = exParts(t.ex || venueOf(x));
+        var st = settleAsset(S, x, t), useCash = st && t.cash !== false, po = t.pay ? am[t.pay] : null; if (po && po.id === x.id) po = null;
+        function cu(uzs) { return uzs / ((fxOf(S, st.curr) || 1) * (st.price || 1)); }
+        function feeOth() { var o = feeAsOther(am, x, t); if (o) shrink(o.id, take(o.id, ex.from, t.fee)); }
+        if (t.type === 'DEPOZIT') { addV(x.id, ex.from, t.amount - feeIn); feeOth(); }
+        else if (t.type === 'WITHDRAW') { shrink(x.id, take(x.id, ex.from, t.amount + feeIn)); feeOth(); }
+        else if (t.type === 'FEE') shrink(x.id, take(x.id, ex.from, t.amount));
+        else if (t.type === 'MOVE') {
+          var tk = take(x.id, ex.from, t.amount), got = t.feeAsset === x.sym ? Math.max(t.amount - (t.fee || 0), 0) : t.amount, to = t.toEx || ex.to;
+          var bm = 0, am0 = 0; tk.forEach(function (o) { if (o.f > 0 && bq[x.id] && bq[x.id][o.v]) { var b = bq[x.id][o.v] * o.f; bm += b; am0 += b * (av[x.id][o.v] || 0); } });
+          shrink(x.id, tk); addV(x.id, to, got);
+          if (bm > 0) { var kp = t.amount > 0 ? got / t.amount : 1; buyAvg(x.id, to, am0 / bm, bm * kp); }
+          feeOth();
+        }
+        else if (t.type === 'TRANSFER') {
+          var tt = take(x.id, ex.from, t.amount + (t.xfee || 0)); shrink(x.id, tt);
+          if (t.to) { addV(t.to, ex.to, t.toAmount || 0); }
+        } else if (t.type === 'BUY') {
+          buyAvg(x.id, ex.from, t.price, t.amount - feeIn); addV(x.id, ex.from, t.amount - feeIn);
+          if (useCash) shrink(st.id, take(st.id, ex.from, cu(t.amount * t.price * fx + feeUzs)));
+        } else if (t.type === 'SELL') {
+          shrink(x.id, take(x.id, ex.from, t.amount + feeIn));
+          if (useCash) addV(st.id, ex.from, cu(t.amount * t.price * fx - feeUzs));
+        } else if (po && (t.type === 'DIVIDEND' || t.type === 'FOIZ' || t.type === 'KUPON')) addV(po.id, ex.from, t.amount);
+        else if (t.type === 'DIVIDEND' || t.type === 'FOIZ') {
+          var b1 = (bq[x.id] || {})[ex.from] || 0, q1 = (vq[x.id] || {})[ex.from] || 0;
+          if (b1 > 0 && q1 > 0) { av[x.id][ex.from] = av[x.id][ex.from] * b1 / (b1 + t.amount); }
+          addV(x.id, ex.from, t.amount);
+        } else if (t.type === 'KUPON') { if (st) addV(st.id, ex.from, cu(t.amount * fx)); }
+      });
+    var avg = {};
+    Object.keys(av).forEach(function (id) { var x = am[id]; if (!x || x.group === 'naqd' || x.group === 'omonat') return; avg[id] = {}; Object.keys(av[id]).forEach(function (v) { if ((bq[id][v] || 0) > 1e-12 && av[id][v] > 0) avg[id][v] = av[id][v]; }); });
+    return { q: vq, avg: avg };
+  }
+  /* Barcha joylar ro'yxati: odatiy + tranzaksiyalarda uchragan + aktivlarda ko'rsatilgan */
+  var VENUES_DEF = ['Bitget', 'Binance', 'IBKR', 'Jet.uz', 'Multicard', 'Bank'];
+  function venueList(S) {
+    var seen = {}, out = [];
+    function put(v) { v = String(v || '').trim(); if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; out.push(v); } }
+    VENUES_DEF.forEach(put);
+    (S.venues || []).forEach(put);
+    S.assets.forEach(function (x) { put(venueOf(x)); });
+    S.tx.forEach(function (t) { var p = exParts(t.ex); put(p.from); put(p.to); put(t.toEx); });
+    return out;
   }
 
   function val(S, x, qty) { return (x.price == null ? 0 : qty * x.price * fxOf(S, x.curr)); }
@@ -269,16 +352,33 @@
     if (TYPES.indexOf(rec.type) < 0) return { ok: false, error: 'Noma’lum tranzaksiya turi.' };
     rec.amount = +rec.amount; rec.price = rec.price === '' || rec.price == null ? NaN : +rec.price;
     if (!(rec.amount > 0) || !isFinite(rec.amount)) return { ok: false, error: 'Miqdor musbat son bo’lishi kerak.' };
-    if (isNaN(rec.price)) { if (rec.type === 'TRANSFER') rec.price = x.price || 1; else if (x.group === 'naqd' || x.group === 'omonat' || rec.type === 'DEPOZIT' || rec.type === 'WITHDRAW' || rec.type === 'FEE' || rec.type === 'KUPON') rec.price = (x.group === 'naqd' || x.group === 'omonat') ? 1 : (x.price || 0); else return { ok: false, error: 'Narx kiritilmagan.' }; }
+    if (isNaN(rec.price)) { if (rec.type === 'TRANSFER' || rec.type === 'MOVE') rec.price = x.price || 1; else if (x.group === 'naqd' || x.group === 'omonat' || rec.type === 'DEPOZIT' || rec.type === 'WITHDRAW' || rec.type === 'FEE' || rec.type === 'KUPON') rec.price = (x.group === 'naqd' || x.group === 'omonat') ? 1 : (x.price || 0); else return { ok: false, error: 'Narx kiritilmagan.' }; }
     if (rec.price < 0) return { ok: false, error: 'Narx manfiy bo’lmaydi.' };
     if ((rec.type === 'BUY' || rec.type === 'SELL') && !(rec.price > 0)) return { ok: false, error: 'Narx musbat bo’lishi kerak.' };
     var fx = fxOf(S, x.curr); if (!(fx > 0)) return { ok: false, error: x.curr + ' kursi kiritilmagan (Sozlamalar).' };
     rec.uzs = rec.amount * (rec.price || 0) * fx;
+    if (rec.pay) {
+      var pa = am[rec.pay];
+      if (['FOIZ', 'DIVIDEND', 'KUPON'].indexOf(rec.type) < 0) delete rec.pay;
+      else if (!pa) return { ok: false, error: 'Tushgan aktiv topilmadi.' };
+      else if (pa.id === x.id) delete rec.pay;
+      else { var pfx = fxOf(S, pa.curr); if (!(pfx > 0)) return { ok: false, error: pa.curr + ' kursi kiritilmagan (Sozlamalar).' }; rec.uzs = rec.amount * (pa.price || 1) * pfx; }
+    }
+    if (rec.type === 'MOVE') {
+      rec.ex = String(rec.ex || '').trim(); rec.toEx = String(rec.toEx || '').trim();
+      if (!rec.ex || !rec.toEx) return { ok: false, error: 'Qaysi joydan qaysi joyga o’tkazilishini tanlang.' };
+      if (rec.ex === rec.toEx) return { ok: false, error: 'Jo’natuvchi va qabul qiluvchi joy bir xil bo’lmasin.' };
+    }
     rec.fee = +rec.fee || 0; rec.feeAsset = rec.feeAsset || '';
     if (!opts.skipBalance) {
       var V = view(S, acc), it = V.items.filter(function (i) { return i.x.id === x.id; })[0], hq = it ? it.qty : 0;
       if (rec.type === 'TRANSFER') { var to = am[rec.to]; if (!to || to.id === x.id) return { ok: false, error: 'Qabul qiluvchi aktiv noto’g’ri.' }; rec.toAmount = +rec.toAmount; if (!(rec.toAmount > 0)) return { ok: false, error: 'Qabul qilinadigan miqdor noto’g’ri.' }; }
-      if ((rec.type === 'SELL' || rec.type === 'WITHDRAW' || rec.type === 'FEE') && rec.amount > hq + 1e-9) return { ok: false, error: 'Hisobda yetarli miqdor yo’q (bor: ' + hq + ').' };
+      if (rec.type === 'MOVE' && rec.fee) {
+        var fo = feeAsOther(am, x, rec);
+        if (rec.feeAsset === x.sym ? rec.fee > rec.amount + 1e-9 : !fo) return { ok: false, error: rec.feeAsset === x.sym ? 'Komissiya o’tkazma summasidan oshib ketdi.' : 'Komissiya aktivi (' + rec.feeAsset + ') topilmadi.' };
+        if (fo) { var fi = V.items.filter(function (i) { return i.x.id === fo.id; })[0]; if (rec.fee > (fi ? fi.qty : 0) + 1e-9) return { ok: false, error: 'Komissiya uchun hisobda ' + fo.sym + ' yetarli emas.' }; }
+      }
+      if ((rec.type === 'SELL' || rec.type === 'WITHDRAW' || rec.type === 'FEE' || rec.type === 'MOVE') && rec.amount + (rec.type === 'WITHDRAW' && rec.feeAsset === x.sym ? rec.fee : 0) > hq + 1e-9) return { ok: false, error: 'Hisobda yetarli miqdor yo’q (bor: ' + hq + ').' };
       rec.xfee = +rec.xfee || 0; if (rec.type === 'TRANSFER' && rec.amount + rec.xfee > hq + 1e-9) return { ok: false, error: 'Hisobda yetarli miqdor yo’q (bor: ' + hq + ').' };
       var cash = settleAsset(S, x, rec);
       if (rec.type === 'BUY' && cash && rec.cash !== false) {
@@ -353,6 +453,11 @@
   /* ---------- Omonat: aktivning yillik foizi (x.rate, %) bo'yicha kunlik hisob ----------
      Hodisalar tranzaksiyalardan: kirim (DEPOZIT, BUY, TRANSFER kirimi), chiqim (WITHDRAW, SELL, TRANSFER chiqimi), FOIZ = omonatga qo'shilgan foiz.
      Foiz har kuni haqiqiy qoldiqdan hisoblanadi; to'langan foiz (FOIZ yoki KUPON yozuvi) hisobdan ayriladi: to'lanmagan = hisoblangan - to'langan. */
+  /* Boshqa aktivda tushgan foiz/kupon miqdorini asosiy aktiv (omonat) birligiga aylantiradi; aylantirib bo'lmasa null */
+  function payAm(S, t, aid) {
+    var am = assetMap(S), x = am[aid], p = am[t.pay]; if (!x || !p || p.id === x.id) return null;
+    var u = (fxOf(S, x.curr) || 0) * (x.price || 1), v = (fxOf(S, p.curr) || 0) * (p.price || 1); return u > 0 && v > 0 ? t.amount * v / u : null;
+  }
   function depEvents(S, accId, aid) {
     var ev = [], paid = [];
     S.tx.forEach(function (t) {
@@ -361,6 +466,7 @@
         if (t.type === 'DEPOZIT' || t.type === 'BUY') ev.push({ d: d, type: 'DEPOZIT', amt: t.amount });
         else if (t.type === 'WITHDRAW' || t.type === 'SELL') ev.push({ d: d, type: 'WITHDRAW', amt: t.amount + (t.feeAsset && t.fee ? 0 : 0) });
         else if (t.type === 'TRANSFER') ev.push({ d: d, type: 'WITHDRAW', amt: t.amount + (t.xfee || 0) });
+        else if ((t.type === 'FOIZ' || t.type === 'KUPON') && t.pay && payAm(S, t, aid) != null) paid.push({ d: d, amt: payAm(S, t, aid) });   /* foiz boshqa aktivda (masalan so'mda) to'langan */
         else if (t.type === 'FOIZ') { ev.push({ d: d, type: 'FOIZ', amt: t.amount }); paid.push({ d: d, amt: t.amount }); }
         else if (t.type === 'KUPON') paid.push({ d: d, amt: t.amount });
       }
@@ -481,7 +587,7 @@
   }
   function assetStats(S, accs, x, now) {
     now = now || S.now || Date.now();
-    var fx = fxOf(S, x.curr), px = x.price == null ? 0 : x.price, cash = x.group === 'naqd', T = 0, st = { x: x, cash: cash, qty: 0, cost: 0, value: 0, acr: 0, inn: 0, out: 0, realized: 0, income: 0, flows: [], by: [], avgNum: 0, avgDen: 0 };
+    var am0 = assetMap(S), fx = fxOf(S, x.curr), px = x.price == null ? 0 : x.price, cash = x.group === 'naqd', T = 0, st = { x: x, cash: cash, qty: 0, cost: 0, value: 0, acr: 0, inn: 0, out: 0, realized: 0, income: 0, flows: [], by: [], avgNum: 0, avgDen: 0 };
     accs.forEach(function (acc) {
       var V = view(S, acc); T += V.T;
       var it = V.items.filter(function (i) { return i.x.id === x.id; })[0], q = 0, c = 0, ai = 0, ao = 0, ar = 0, ainc = 0;
@@ -495,6 +601,7 @@
         else if (t.type === 'DEPOZIT') buy(t.amount, t.uzs != null ? t.uzs : t.amount * (t.price || px || 1) * fx);
         else if (t.type === 'WITHDRAW') sell(t.amount, t.uzs != null ? t.uzs : t.amount * (t.price || px || 1) * fx);
         else if (t.type === 'TRANSFER') { if (t.aid === x.id) sell(t.amount + (t.xfee || 0), t.amount * (px || 1) * fx); else buy(t.toAmount || 0, (t.toAmount || 0) * (px || 1) * fx); }
+        else if (t.pay && (t.type === 'DIVIDEND' || t.type === 'FOIZ' || t.type === 'KUPON')) { var pp = am0[t.pay], pu = pp ? t.amount * (pp.price || 1) * (fxOf(S, pp.curr) || 1) : t.amount * fx; ao += pu; ainc += pu; st.flows.push({ t: t.t, uzs: -pu }); }
         else if (t.type === 'DIVIDEND' || t.type === 'FOIZ') { var inc = t.amount * (px || 1) * fx; q += t.amount; c += inc; ainc += inc; }
         else if (t.type === 'KUPON') { ao += t.amount * fx; ainc += t.amount * fx; st.flows.push({ t: t.t, uzs: -t.amount * fx }); }
       });
@@ -514,7 +621,7 @@
   }
 
   var Core = { GROUPS: GROUPS, GKEYS: GKEYS, STATUS: STATUS, TYPES: TYPES, SET: SET, BENCH_RATE: BENCH_RATE, BENCHC: BENCHC, FEE: FEE, fxOf: fxOf, assetMap: assetMap, cashAsset: cashAsset,
-    venueOf: venueOf, feeCfg: feeCfg, feeCur: feeCur, feeSplit: feeSplit, FEE_DEF: FEE_DEF, FEE_CUR: FEE_CUR, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
+    venueOf: venueOf, payAm: payAm, byVenue: byVenue, venueList: venueList, exParts: exParts, feeAsOther: feeAsOther, VENUES_DEF: VENUES_DEF, feeCfg: feeCfg, feeCur: feeCur, feeSplit: feeSplit, FEE_DEF: FEE_DEF, FEE_CUR: FEE_CUR, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
     netDep: netDep, bench: bench, quarter: quarter, decide: decide, clientCalc: clientCalc, poolRun: poolRun, snap: snap, checkTx: checkTx, orderTx: orderTx, fillTx: fillTx, stageOf: stageOf, exchOpts: exchOpts, groupSums: groupSums, accLabel: accLabel, accrue: accrue, stochRsi: stochRsi, typeTarget: typeTarget, STOCH_DEF: STOCH_DEF, dayNum: dayNum, dayStr: dayStr, addMonths: addMonths, depState: depState, depDue: depDue, bondSched: bondSched, bondAccrued: bondAccrued, bondYtm: bondYtm, bondSignal: bondSignal, bondDue: bondDue, qtyAt: qtyAt, assetStats: assetStats, assetTx: assetTx };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof self !== 'undefined' ? self : this);

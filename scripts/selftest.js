@@ -771,6 +771,94 @@ const srv = app.listen(0, async () => {
       r = await adm('GET', '/api/chart'); ok(r.j.pref.ind.length === 12 && r.j.pref.aid === 'x:yahoo:AAPL', 'yangi indikatorlar va tanlangan instrument eslab qolinadi');
       await adm('POST', '/api/chart', { pref: { ind: [], tf: 'D', theme: 'dark' } });
     }
+    /* ---- 2.25.0: birjalar orasida o'tkazma (MOVE), joylashuv, boshqa aktivda tushgan daromad ---- */
+    {
+      const Core = require('../public/core.js'), mA = mk(), mB = mk(); globalThis.__mA = mA;
+      r = await mA('POST', '/api/register', { email: 'mv1@test.uz', password: 'Mijoz12345', name: 'Joy Bir', agree: true }); r = await mA('GET', '/api/state'); const a1 = r.j.accounts[0].id;
+      r = await mB('POST', '/api/register', { email: 'mv2@test.uz', password: 'Mijoz12345', name: 'Joy Ikki', agree: true }); r = await mB('GET', '/api/state'); const a2 = r.j.accounts[0].id;
+      const AA = {}; (await adm('GET', '/api/state')).j.assets.forEach(a => AA[a.sym] = a.id);
+      await adm('POST', '/api/tx', { acc: a1, aid: AA.UZS, type: 'DEPOZIT', amount: 1000000, price: 1, ex: 'Bank' });
+      await adm('POST', '/api/tx', { acc: a2, aid: AA.UZS, type: 'DEPOZIT', amount: 3000000, price: 1, ex: 'Bank' });
+      const mv = { kind: 'move', aid: AA.UZS, accs: [a1, a2], from: 'Bank', to: 'Binance', total: 505000, fee: 5000, feeAsset: 'UZS' };
+      r = await adm('POST', '/api/amal/preview', mv); ok(r.s === 200 && r.j.ok && r.j.rows.length === 2 && Math.abs(r.j.rows[0].amount - 126250) < 0.01 && Math.abs(r.j.rows[1].amount - 378750) < 0.01, 'MOVE ko‘rib chiqish ulushga qarab: ' + JSON.stringify(r.j));
+      r = await adm('POST', '/api/amal', Object.assign({}, mv, { from: 'Bank', to: 'Bank' })); ok(r.s === 400, 'bir xil joyga o‘tkazma rad');
+      r = await adm('POST', '/api/amal', Object.assign({}, mv, { from: 'Binance', to: 'Bank' })); ok(r.s === 400 && /yetarli emas/.test(r.j.error), 'joyda yetmasa rad: ' + JSON.stringify(r.j));
+      r = await adm('POST', '/api/amal', mv); ok(r.s === 200 && r.j.ok, 'MOVE bajarildi: ' + JSON.stringify(r.j));
+      let st = (await adm('GET', '/api/state')).j, S3 = { fx: st.fx || { USD: 12000 }, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() }; S3.fx = S3.fx || {};
+      const bv = Core.byVenue(S3, a1), p1 = Core.position(S3, a1);
+      ok(Math.abs(bv.q[AA.UZS].Bank - 873750) < 0.01 && Math.abs(bv.q[AA.UZS].Binance - 125000) < 0.01, 'birja bo‘yicha qoldiq: ' + JSON.stringify(bv.q[AA.UZS]));
+      ok(Math.abs(p1.q[AA.UZS] - 998750) < 0.01, 'jami faqat komissiyaga kamaydi: ' + p1.q[AA.UZS]);
+      const mt = st.tx.filter(t => t.type === 'MOVE'); ok(mt.length === 2 && mt.every(t => t.ex === 'Bank' && t.toEx === 'Binance' && t.feeAsset === 'UZS'), 'MOVE yozuvi');
+      /* komissiya boshqa aktivda: USDT */
+      await adm('POST', '/api/tx', { acc: a1, aid: AA.USDT, type: 'DEPOZIT', amount: 50, price: 1, ex: 'Bitget' });
+      r = await adm('POST', '/api/amal', { kind: 'move', aid: AA.UZS, accs: [a1], from: 'Bank', to: 'Bitget', total: 100000, fee: 2, feeAsset: 'USDT' }); ok(r.s === 200 && r.j.ok, 'MOVE: komissiya USDT da: ' + JSON.stringify(r.j));
+      st = (await adm('GET', '/api/state')).j; S3 = { fx: S3.fx, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() };
+      const p2 = Core.position(S3, a1), b2 = Core.byVenue(S3, a1);
+      ok(Math.abs(p2.q[AA.USDT] - 48) < 1e-9 && Math.abs(p2.q[AA.UZS] - 998750) < 0.01, 'USDT komissiya hisobdan, UZS to‘liq: ' + p2.q[AA.USDT] + ' / ' + p2.q[AA.UZS]);
+      ok(Math.abs(b2.q[AA.UZS].Bitget - 100000) < 0.01 && Math.abs(b2.q[AA.USDT].Bitget - 48) < 1e-9, 'qabul qiluvchi joyda to‘liq summa');
+      /* DEPOZIT komissiyasi: summa ichida (180000 yuborildi, 3600 komissiya -> 176400) */
+      await adm('POST', '/api/tx', { acc: a2, aid: AA.UZS, type: 'DEPOZIT', amount: 180000, price: 1, fee: 3600, feeAsset: 'UZS', ex: 'Multicard' });
+      st = (await adm('GET', '/api/state')).j; S3 = { fx: S3.fx, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() };
+      ok(Math.abs(Core.byVenue(S3, a2).q[AA.UZS].Multicard - 176400) < 0.01 && Math.abs(Core.position(S3, a2).q[AA.UZS] - (3000000 - 5000 * 0.75 * 0 - 3750 + 176400)) < 0.01, 'kirimda komissiya ayriladi, yangi joy (Multicard) paydo bo‘ldi');
+      ok(Core.venueList(S3).indexOf('Multicard') >= 0 && Core.venueList(S3).indexOf('Binance') >= 0, 'joylar ro‘yxati');
+      /* o'zgarmas qoida: har bir hisob va aktiv bo'yicha joylar yig'indisi = jami */
+      let bad = 0; S3.accounts.forEach(a => { const p = Core.position(S3, a.id), v = Core.byVenue(S3, a.id); Object.keys(p.q).forEach(id => { const sm = Object.keys(v.q[id] || {}).reduce((q, k) => q + v.q[id][k], 0); if (Math.abs(sm - p.q[id]) > 1e-6 * Math.max(1, Math.abs(p.q[id]))) bad++; }); });
+      ok(bad === 0, 'joylar yig‘indisi jami qoldiqqa teng (hamma hisoblar): xato ' + bad);
+      /* daromad boshqa aktivda tushadi */
+      await adm('POST', '/api/tx', { acc: a1, aid: AA.UZNF, type: 'BUY', amount: 100, price: 6600, fee: 0, ex: 'Jet.uz' });
+      const base = (await adm('GET', '/api/state')).j; const qOf = (stx, acc, sym) => { const SS = { fx: S3.fx, assets: stx.assets, accounts: stx.accounts, tx: stx.tx, now: Date.now() }; return Core.position(SS, acc).q[AA[sym]] || 0; };
+      const u0 = qOf(base, a1, 'UZS'), n0 = qOf(base, a1, 'UZNF');
+      r = await adm('POST', '/api/amal', { kind: 'inc', itype: 'DIVIDEND', aid: AA.UZNF, accs: [a1], total: 1500, pay: AA.UZS }); ok(r.s === 200 && r.j.ok && r.j.rows[0].sym === 'UZS', 'dividend UZS da tushdi: ' + JSON.stringify(r.j));
+      const af = (await adm('GET', '/api/state')).j;
+      ok(Math.abs(qOf(af, a1, 'UZS') - u0 - 1500) < 1e-6 && Math.abs(qOf(af, a1, 'UZNF') - n0) < 1e-9, 'dividend so‘mga qo‘shildi, UZNF miqdori o‘zgarmadi');
+      r = await adm('POST', '/api/amal', { kind: 'inc', itype: 'DIVIDEND', aid: AA.UZNF, accs: [a1], total: 2 }); ok(r.s === 200, 'dividend aktivning o‘zida');
+      const af2 = (await adm('GET', '/api/state')).j; ok(Math.abs(qOf(af2, a1, 'UZNF') - n0 - 2) < 1e-9, 'tanlanmasa — aktivning o‘zida (eski usul)');
+      const SS = { fx: S3.fx, assets: af2.assets, accounts: af2.accounts, tx: af2.tx, now: Date.now() }; ok(Math.abs(Core.position(SS, a1).income - (1500 + 2 * af2.assets.filter(a => a.sym === 'UZNF')[0].price)) < 1e-6, 'daromad jami: ' + Core.position(SS, a1).income);
+      r = await adm('POST', '/api/amal/preview', { kind: 'inc', itype: 'DIVIDEND', aid: AA.UZNF, accs: [a1], total: 5, pay: 'yoq' }); ok(r.s === 400, 'noto‘g‘ri tushgan aktiv rad');
+    }
+    /* ---- 2.25.0: Excel/CSV dan tranzaksiyalar ---- */
+    {
+      const Core = require('../public/core.js'), X = require('../src/ximport');
+      const stI = (await adm('GET', '/api/state')).j, uidOf = n => stI.accounts.filter(a => a.owner === n)[0].uid;
+      let ri = await adm('POST', '/api/accounts', { uid: uidOf('Joy Bir'), kind: 'isl' }); ok(ri.s === 200, 'import uchun 1-hisob'); const i1 = ri.j.id;
+      ri = await adm('POST', '/api/accounts', { uid: uidOf('Joy Ikki'), kind: 'isl' }); ok(ri.s === 200, 'import uchun 2-hisob'); const i2 = ri.j.id;
+      for (const a of [{ sym: 'USD', name: 'AQSh dollari', group: 'naqd', curr: 'USD', price: 1 }, { sym: 'SPYon', name: 'SPY', group: 'xalqaro', curr: 'USD', price: 707.5 }, { sym: 'SQBN', name: 'SQB', group: 'milliy', curr: 'UZS', price: 63.2 }, { sym: 'UZTLP', name: 'UZTLP', group: 'milliy', curr: 'UZS', price: 12210 }]) { r = await adm('POST', '/api/assets', a); ok(r.s === 200, 'import uchun aktiv ' + a.sym + ': ' + JSON.stringify(r.j)); }
+      const head = 'ID\tCripto\tStable\tDate\tbuy/sell\tOrder/market\tPrice\tAmount\tTotal\tfee\tfee kripto\tExchange\n';
+      const tsv = head + [
+        '44014\tSPYon\tUSD\t13.12.2026 09:51:53\tBUY\tlimit\t707.5\t0.0019\t1.34425\t0.00000019\tSPYon\tBinance',
+        '2024\tUSD\tUZS\t08.12.2026 10:07:02\tBUY\tmarket\t12143.97\t14.52572578\t176400\t0\tUZS\tBinance',
+        '1040\tUZS\tUZS\t08.12.2026 10:01:00\tDEPOZIT\tmarket\t1\t180000\t176400\t3600\tUZS\tBinance',
+        '1039\tUZS\tUZS\t25.11.2026 09:00:00\tDEPOZIT\tmarket\t1\t100000\t100000\t0\tUZS\tMulticard',
+        '29010\tUZTLP\tUZS\t26.11.2026 16:09:00\tBUY\tlimit\t12210\t2\t24420\t241.76\tUZS\tMulticard',
+        '30023\tSQBN\tUZS\t26.11.2026 16:07:00\tSELL\tlimit\t63.2\t255\t16116\t161.16\tUZS\tMulticard',
+        '777\tZZZ\tUSD\t13.12.2026 09:00:00\tBUY\tlimit\t1\t1\t1\t0\tUSD\tBinance'].join('\n');
+      const P = X.parse(tsv); ok(P.rows.length === 7 && P.rows[0].sym === 'SPYon' && P.rows[2].fee === 3600 && P.rows[2].feeSym === 'UZS' && P.rows[0].ex === 'Binance', 'matn (Excelдан nusxa) o‘qildi: ' + P.rows.length);
+      ok(Math.abs(P.rows[0].t - (Date.UTC(2026, 11, 13, 9, 51, 53) - 5 * 3600e3)) < 1, 'sana Toshkent vaqti');
+      const XL = require('../public/xlsx.js'); const blob = XL.build([{ name: 'T', cols: [{ h: 'ID', t: 's' }, { h: 'Cripto', t: 's' }, { h: 'Stable', t: 's' }, { h: 'Date', t: 's' }, { h: 'buy/sell', t: 's' }, { h: 'Order/market', t: 's' }, { h: 'Price', t: 'f' }, { h: 'Amount', t: 'f' }, { h: 'Total', t: 'f' }, { h: 'fee', t: 'f' }, { h: 'fee kripto', t: 's' }, { h: 'Exchange', t: 's' }], rows: [['1', 'BTC', 'USDT', '13.12.2026 10:00:00', 'BUY', 'limit', 80000, 0.001, 80, 0.08, 'USDT', 'Binance']] }]);
+      const xb = Buffer.from(await blob.arrayBuffer()), XP = X.parse(xb); ok(XP.rows.length === 1 && XP.rows[0].sym === 'BTC' && Math.abs(XP.rows[0].price - 80000) < 1e-9 && XP.rows[0].feeSym === 'USDT', 'xlsx fayl o‘qildi: ' + JSON.stringify(XP.rows));
+      const rp = async (who, buf) => { const rr = await fetch(base + '/api/import/parse', { method: 'POST', headers: { 'content-type': 'application/octet-stream', cookie: who.ck() }, body: buf }); let j = {}; try { j = await rr.json(); } catch (e) { } return { s: rr.status, j }; };
+      r = await rp(adm, xb); ok(r.s === 200 && r.j.rows.length === 1 && r.j.rows[0].sym === 'BTC', 'HTTP: xlsx fayl yuklandi: ' + r.s + JSON.stringify(r.j));
+      r = await rp(adm, Buffer.from(tsv)); ok(r.s === 200 && r.j.rows.length === 7, 'HTTP: matn yuklandi: ' + r.s);
+      r = await rp(globalThis.__mA, Buffer.from(tsv)); ok(r.s === 403, 'HTTP: mijoz fayl yuklay olmaydi: ' + r.s);
+      r = await rp(adm, Buffer.alloc(0)); ok(r.s === 400, 'HTTP: bo‘sh fayl rad: ' + r.s);
+      const body = { rows: P.rows, accs: [i1, i2] };
+      r = await adm('POST', '/api/import/preview', body); ok(r.s === 200 && r.j.ok === 5 && r.j.error === 2 && r.j.dup === 0, 'import ko‘rib chiqish: ok 5, xato 2 (aktiv yo‘q, sotishga qoldiq yo‘q): ' + JSON.stringify(r.j.rows && r.j.rows.map(q => q.status + ':' + q.msg)));
+      st = (await adm('GET', '/api/state')).j; ok(!st.tx.some(t => t.xid), 'ko‘rib chiqish hech narsa yozmaydi');
+      r = await adm('POST', '/api/import/run', { rows: P.rows, accs: [] }); ok(r.s === 400, 'hisobsiz import rad');
+      r = await adm('POST', '/api/import/run', body); ok(r.s === 200 && r.j.ok === 5 && r.j.committed, 'import bajarildi: ' + JSON.stringify(r.j.rows && r.j.rows.map(q => q.status + ':' + q.msg)));
+      st = (await adm('GET', '/api/state')).j; const AA = {}; st.assets.forEach(a => AA[a.sym] = a.id);
+      const SI = { fx: st.fx || { USD: 12000 }, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() }, pi = Core.position(SI, i1), bi = Core.byVenue(SI, i1);
+      ok(Math.abs(pi.q[AA.UZS] - (88200 + 50000 - 88200 - 12210 - 120.88)) < 0.05, 'UZS: kirim (komissiya ayrilgan) − almashtirish − UZTLP: ' + pi.q[AA.UZS]);
+      ok(Math.abs(pi.q[AA.USD] - (14.52572578 / 2 - 1.34425 / 2)) < 1e-6, 'USD: almashtirish − SPYon xaridi: ' + pi.q[AA.USD]);
+      ok(Math.abs(pi.q[AA.SPYon] - (0.0019 / 2 - 0.00000019 / 2)) < 2e-8, 'SPYon: komissiya aktivning o‘zida: ' + pi.q[AA.SPYon]);
+      ok(Math.abs(pi.q[AA.UZTLP] - 1) < 1e-9, 'UZTLP: ' + pi.q[AA.UZTLP]);
+      ok(bi.q[AA.UZS].Binance !== undefined && Math.abs(bi.q[AA.UZS].Binance) < 0.01 && Math.abs(bi.q[AA.UZS].Multicard - (50000 - 12210 - 120.88)) < 0.05 && Math.abs(bi.q[AA.USD].Binance - (14.52572578 / 2 - 1.34425 / 2)) < 1e-6, 'qoldiq birjalar bo‘yicha: ' + JSON.stringify(bi.q[AA.UZS]) + ' ' + JSON.stringify(bi.q[AA.USD]));
+      const it = st.tx.filter(t => t.xid === '44014'); ok(it.length === 2 && it.every(t => t.ex === 'Binance' && t.settle === AA.USD && t.type === 'BUY'), 'tx: birja, hisob-kitob puli, tashqi ID saqlandi');
+      r = await adm('POST', '/api/import/preview', body); ok(r.j.dup === 5 && r.j.ok === 0, 'qayta import: takrorlar aniqlanadi: ' + JSON.stringify(r.j.rows.map(q => q.status)));
+      r = await adm('POST', '/api/import/run', body); ok(r.s === 200 && r.j.ok === 0, 'takror yozilmaydi'); st = (await adm('GET', '/api/state')).j; ok(st.tx.filter(t => t.xid === '1040').length === 2, 'takror tranzaksiya yo‘q');
+      r = await globalThis.__mA('POST', '/api/import/preview', body); ok(r.s === 403, 'mijoz import qila olmaydi: ' + r.s);
+      const SJ = { fx: SI.fx, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() }; let bad2 = 0; SJ.accounts.forEach(a => { const p = Core.position(SJ, a.id), v = Core.byVenue(SJ, a.id); Object.keys(p.q).forEach(id => { const sm = Object.keys(v.q[id] || {}).reduce((q, k) => q + v.q[id][k], 0); if (Math.abs(sm - p.q[id]) > 1e-6 * Math.max(1, Math.abs(p.q[id]))) bad2++; }); }); ok(bad2 === 0, 'import dan keyin ham joylar yig‘indisi jami bilan teng: ' + bad2);
+    }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);
 });
