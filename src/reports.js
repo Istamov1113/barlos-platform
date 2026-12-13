@@ -71,6 +71,7 @@ function accountPeriod(S, acc, per, cfg, meta) {
     const x = am[t.aid]; if (!x) return; const fx = Core.fxOf(S, x.curr);
     if (t.type === 'DEPOZIT') { flows.push({ t: t.t, uzs: t.uzs || 0 }); r.dep += t.uzs || 0; }
     else if (t.type === 'WITHDRAW') { flows.push({ t: t.t, uzs: -(t.uzs || 0) }); r.wd += t.uzs || 0; }
+    else if (t.pay && am[t.pay] && ['DIVIDEND', 'FOIZ', 'KUPON'].indexOf(t.type) >= 0) { const pa = am[t.pay], v = t.amount * (Core.fxOf(S, pa.curr) || 1) * (pa.price || 1); if (t.type === 'DIVIDEND') r.div += v; else if (t.type === 'FOIZ') r.omInt += v; else r.coupon += v; }
     else if (t.type === 'DIVIDEND') r.div += t.amount * fx * (x.price || 1);
     else if (t.type === 'FOIZ') r.omInt += t.amount * fx * (x.price || 1);
     else if (t.type === 'KUPON') r.coupon += t.amount * fx;
