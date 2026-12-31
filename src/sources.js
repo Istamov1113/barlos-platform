@@ -299,6 +299,13 @@ async function cbuUsd() {
   const r = parseFloat(j && j[0] && j[0].Rate); if (!(r > 0)) throw new Error('CBU kursi o‘qilmadi'); return r;
 }
 
+/* CBU arxivi: berilgan sana (YYYY-MM-DD) uchun rasmiy dollar kursi */
+async function cbuUsdOn(day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Sana noto‘g‘ri');
+  const j = await http('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/' + day + '/', { json: true });
+  const r = parseFloat(j && j[0] && j[0].Rate); if (!(r > 0)) throw new Error('CBU kursi o‘qilmadi'); return r;
+}
+
 const SRC = { bitget, cmc, finviz, uzse, web };
 const NAMES = { bitget: 'Bitget', cmc: 'CoinMarketCap / CoinGecko', finviz: 'Finviz', uzse: 'uzse.uz', web: 'Veb-sahifa (selektor)' };
 
@@ -335,4 +342,4 @@ async function selfTest() {
     t('CBU (USD kursi)', async () => 'USD = ' + (await cbuUsd()) + ' so‘m')
   ]);
 }
-module.exports = { BN, relayCfg, bitgetAuth, resetNet, http, httpBuf, request, explain, firstOf, UA, uzseParse, lookup, refreshAll, selfTest, cbuUsd, NAMES, num, finvizParse, uzseParse };
+module.exports = { BN, relayCfg, bitgetAuth, resetNet, http, httpBuf, request, explain, firstOf, UA, uzseParse, lookup, refreshAll, selfTest, cbuUsd, cbuUsdOn, NAMES, num, finvizParse, uzseParse };

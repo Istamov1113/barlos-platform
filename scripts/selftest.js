@@ -859,6 +859,40 @@ const srv = app.listen(0, async () => {
       r = await globalThis.__mA('POST', '/api/import/preview', body); ok(r.s === 403, 'mijoz import qila olmaydi: ' + r.s);
       const SJ = { fx: SI.fx, assets: st.assets, accounts: st.accounts, tx: st.tx, now: Date.now() }; let bad2 = 0; SJ.accounts.forEach(a => { const p = Core.position(SJ, a.id), v = Core.byVenue(SJ, a.id); Object.keys(p.q).forEach(id => { const sm = Object.keys(v.q[id] || {}).reduce((q, k) => q + v.q[id][k], 0); if (Math.abs(sm - p.q[id]) > 1e-6 * Math.max(1, Math.abs(p.q[id]))) bad2++; }); }); ok(bad2 === 0, 'import dan keyin ham joylar yig‘indisi jami bilan teng: ' + bad2);
     }
+    /* ---------- 2.26.0: hisobot tuzatishlari ---------- */
+    {
+      const Core = require('../public/core.js'), rep = require('../src/reports.js'), fxh = require('../src/fxhist.js'), SV = require('../server.js');
+      const st9 = (await adm('GET', '/api/state')).j; let ri = { s: 0, j: {} }; for (const a9 of st9.accounts) { for (const k9 of ['isl', 'uni']) { if (ri.s !== 200) ri = await adm('POST', '/api/accounts', { uid: a9.uid, kind: k9 }); } } ok(ri.s === 200, 'hisobot sinovi uchun hisob: ' + JSON.stringify(ri.j)); const hid = ri.j.id;
+      const st0 = (await adm('GET', '/api/state')).j, H = {}; st0.assets.forEach(a => H[a.sym] = a.id);
+      const d = ms => Date.now() - ms * 864e5, t1 = d(40), t2 = d(30);
+      /* dollar kursi tarixi */
+      const dayS = ms => new Date(ms + 5 * 3600e3).toISOString().slice(0, 10);
+      ok(fxh.at(dayS(t1)) === null || fxh.at(dayS(t1)).exact === false, 'kurs tarixi bo‘sh: aniq kurs yo‘q');
+      r = await adm('POST', '/api/fx/hist', { date: dayS(t1), rate: 11000 }); ok(r.s === 200, 'kurs tarixiga qo‘lda kiritildi'); r = await adm('POST', '/api/fx/hist', { date: dayS(t1), rate: 5 }); ok(r.s === 400, 'noto‘g‘ri kurs rad');
+      r = await adm('POST', '/api/fx/hist', { date: '2026-13-45', rate: 12000 }); ok(r.s === 400, 'noto‘g‘ri sana rad');
+      ok(fxh.at(dayS(t1)).rate === 11000 && fxh.at(dayS(t1)).exact, 'kurs sana bo‘yicha topildi'); ok(fxh.at(dayS(t1 + 5 * 864e5)).rate === 11000 && fxh.at(dayS(t1 + 5 * 864e5)).exact, '10 kun ichida eng yaqin oldingi kurs');
+      ok(fxh.at(dayS(t1 - 60 * 864e5)).exact === false, 'oldingi kurs bo‘lmasa — aniq emas deb belgilanadi');
+      r = await adm('GET', '/api/fx/hist'); ok(r.s === 200 && r.j.list.some(x => x.rate === 11000), 'kurs tarixi ro‘yxati'); r = await cl('GET', '/api/fx/hist'); ok(r.s === 403, 'mijoz kurs tarixini boshqara olmaydi');
+      { const bf = await fxh.backfill(['2020-03-02', '2020-03-03', '2020-03-04'], async day => 10000 + +day.slice(-2)); ok(bf.got === 3 && fxh.at('2020-03-03').rate === 10003 && fxh.at('2020-03-03').exact, 'CBU arxividan kurs yuklash (soxta manba)');
+        const bf2 = await fxh.backfill(['2020-03-03'], async () => { throw new Error('tarmoq'); }); ok(bf2.need === 0 && bf2.fail === 0, 'saqlangan kunni qayta yuklamaydi'); const bf3 = await fxh.backfill(['2019-01-01'], async () => { throw new Error('tarmoq'); }); ok(bf3.fail === 1 && bf3.got === 0, 'tarmoq xatosi jim o‘tadi'); }
+      /* komissiya: so'mda kiritilgan summa USD deb yozilgan va hisobdan ushlanmagan bitim hisobotni buzmasligi kerak */
+      r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZS, type: 'DEPOZIT', amount: 10000000, price: 1, t: t1 }); ok(r.s === 200, 'depozit');
+      r = await adm('POST', '/api/tx', { acc: hid, aid: H.USDT, type: 'DEPOZIT', amount: 100, price: 1, t: t2 }); ok(r.s === 200, 'dollar depoziti: ' + JSON.stringify(r.j));
+      r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZNF, type: 'BUY', amount: 100, price: 6600, t: t2, fee: 30000, feeAsset: 'USD', cash: false }); ok(r.s === 200, 'noto‘g‘ri valyutali komissiyali xarid: ' + JSON.stringify(r.j));
+      let S9 = SV.loadS(); const acc9 = S9.accounts.filter(a => a.id === hid)[0], cfg9 = rep.conf(SV.settings()), per9 = { from: dayS(d(45)), to: dayS(d(1)), label: 'sinov' }, meta9 = {};
+      const R9 = rep.accountPeriod(S9, acc9, per9, cfg9, meta9);
+      ok(R9.brokerage < 1000, 'komissiya portfelga ta’sir qilmagan bo‘lsa 0: ' + R9.brokerage); ok(R9.feeDecl > 1e6 && R9.feeWarn && R9.feeBad.length === 1, 'shubhali komissiya aniqlandi: ' + R9.feeDecl + ' ' + R9.feeBad);
+      ok(meta9.fxD && meta9.fxD.size >= 1, 'dollardagi aktiv bor, kurs tarixi yo‘q sana belgilandi: ' + (meta9.fxD && [...meta9.fxD])); ok(!meta9.estA || !meta9.estA.BTC, 'hisobda bo‘lmagan aktiv (BTC) uchun “narx topilmadi” hisoblanmaydi');
+      ok(Math.abs(R9.unreal + R9.realized + R9.income - R9.brokerage - R9.gain) < 1, 'ko‘prik tengligi: ' + (R9.unreal + R9.realized + R9.income - R9.brokerage - R9.gain));
+      ok(Math.abs(R9.unreal) < 0.2 * 10000000, 'qayta baholash o‘ndan bir qismidan oshmaydi: ' + R9.unreal);
+      /* to'g'ri komissiya: portfel qiymati komissiya kadar kamayadi */
+      r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZNF, type: 'BUY', amount: 1000, price: 6600, t: d(20), fee: 65.34, feeAsset: 'UZS' }); ok(r.s === 200, 'to‘g‘ri komissiyali xarid');
+            /* PDF: tarkib jadvali va Modified Dietz bloki */
+      { const S8 = SV.loadS(), stg = SV.settings(), ref = dayS(d(1)).slice(0, 4), rc = await rep.generate(S8, stg, 'yillik', ref, hid, { force: true }); ok(rc && rc.file, 'hisobot tayyorlandi (tarkib jadvali bilan)');
+        const txt = rc ? require('child_process').spawnSync('pdftotext', ['-layout', rep.fileOf(rc), '-']).stdout.toString() : ''; if (process.env.DUMP_PDF && rc) fs.copyFileSync(rep.fileOf(rc), process.env.DUMP_PDF);
+        if (txt) { ok(/Portfel tarkibi \(davr oxiriga\)/.test(txt) && /Guruh\s+ulushi/.test(txt) && /Milliy aksiya/.test(txt) && /Faol/.test(txt), 'PDF: guruh va aktiv ulushlari, holat ustuni'); ok(/Diqqat: .*komissiya/.test(txt.replace(/\s+/g, ' ')), 'PDF: shubhali komissiya haqida ogohlantirish'); } }
+      S9 = SV.loadS(); const R10 = rep.accountPeriod(S9, S9.accounts.filter(a => a.id === hid)[0], per9, cfg9, {}); ok(Math.abs(R10.brokerage - 65.34) < 0.5, 'haqiqiy komissiya: ' + R10.brokerage);
+    }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);
 });

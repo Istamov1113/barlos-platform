@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const db = require('./db');
 const hist = require('./hist');
+const fxh = require('./fxhist');
 const Core = require('../public/core.js');
 
 const DAY = 864e5, TZ = 5 * 3600e3;
@@ -51,13 +52,27 @@ function priceAt(x, day, meta) {
   const t = dnum(day) * 86400, c = hist.get(x.id); let best = null;
   for (let i = c.length - 1; i >= 0; i--) if (c[i].t <= t) { best = c[i]; break; }
   if (best && t - best.t <= 10 * 86400) return best.c;
-  if (meta) meta.est = (meta.est || 0) + 1;
+  if (meta) { meta.est = (meta.est || 0) + 1; ((meta.estA = meta.estA || {})[x.sym] = (meta.estA[x.sym] || new Set())).add(day); }      /* qaysi aktiv va qaysi sana uchun narx topilmadi */
   return x.price;
 }
-/* hisob qiymati va tarkibi `day` kuni oxiriga */
-function viewAt(S, acc, day, meta) {
-  const T = endMs(day), S2 = Object.assign({}, S, { now: T, tx: S.tx.filter(t => t.t <= T), assets: S.assets.map(x => Object.assign({}, x, { price: priceAt(x, day, meta) })) });
-  const V = Core.view(S2, acc); V.S2 = S2; V.day = day; return V;
+/* Dollar kursi `day` kuniga: saqlangan tarix (fxhist) bo'yicha; topilmasa joriy kurs va hisobotda belgilanadi */
+function fxAt(S, day, meta) {
+  const cur = (S.fx && S.fx.USD) || 0; if (day >= dstr(Date.now())) return cur;
+  const a = fxh.at(day); if (a && a.exact) return a.rate;
+  if (meta) (meta.fxD = meta.fxD || new Set()).add(day);
+  return a ? a.rate : cur;
+}
+/* hisob qiymati va tarkibi `day` kuni oxiriga. mod — tranzaksiyani o'zgartiruvchi funksiya (masalan komissiyasiz hisoblash uchun) */
+function viewAt(S, acc, day, meta, mod) {
+  const T = endMs(day), m2 = {}, m3 = {}, fx = Object.assign({}, S.fx, { USD: fxAt(S, day, m3) || (S.fx && S.fx.USD) || 0 });
+  let tx = S.tx.filter(t => t.t <= T); if (mod) tx = tx.map(mod);
+  const S2 = Object.assign({}, S, { now: T, fx, tx, assets: S.assets.map(x => Object.assign({}, x, { price: priceAt(x, day, m2) })) });
+  const V = Core.view(S2, acc); V.S2 = S2; V.day = day;
+  /* "narx topilmadi" faqat shu kuni hisobda haqiqatan bor aktivlar uchun hisoblanadi (hisobda hech qachon bo'lmagan aktivlarning narxi hisobotga ta'sir qilmaydi) */
+  const held = new Set(V.items.filter(i => Math.abs(i.qty) > 1e-12 || i.val > 0.5).map(i => i.x.sym)); V.estSyms = new Set(Object.keys(m2.estA || {}).filter(k => held.has(k)));
+  if (meta && V.estSyms.size) { const A = meta.estA = meta.estA || {}; V.estSyms.forEach(k => { m2.estA[k].forEach(d => (A[k] = A[k] || new Set()).add(d)); }); meta.est = (meta.est || 0) + V.estSyms.size; }
+  if (meta && m3.fxD && V.items.some(i => i.x.curr === 'USD' && (Math.abs(i.qty) > 1e-12 || i.val > 0.5))) m3.fxD.forEach(d => (meta.fxD = meta.fxD || new Set()).add(d));      /* kurs faqat dollardagi aktiv bo'lsa muhim */
+  return V;
 }
 const fxU = S => Core.fxOf(S, 'USD');
 const toUzs = (S, x, amt, price) => amt * (price != null ? price : (x.price || 1)) * Core.fxOf(S, x.curr);
@@ -66,9 +81,9 @@ const toUzs = (S, x, amt, price) => amt * (price != null ? price : (x.price || 1
 function accountPeriod(S, acc, per, cfg, meta) {
   const open = viewAt(S, acc, addD(per.from, -1), meta), close = viewAt(S, acc, per.to, meta), T0 = endMs(addD(per.from, -1)), T1 = endMs(per.to);
   const am = Core.assetMap(S), inP = S.tx.filter(t => t.acc === acc.id && t.status === 'Bajarildi' && t.t > T0 && t.t <= T1).sort((a, b) => a.t - b.t);
-  const flows = [], r = { acc, per, open: open.T, close: close.T, openV: open, closeV: close, flows, dep: 0, wd: 0, div: 0, omInt: 0, coupon: 0, realized: 0, brokerage: 0, buys: 0, sells: 0, fees: 0, n: inP.length, est: 0 };
+  const flows = [], r = { acc, per, open: open.T, close: close.T, openV: open, closeV: close, flows, dep: 0, wd: 0, div: 0, omInt: 0, coupon: 0, realized: 0, brokerage: 0, buys: 0, sells: 0, fees: 0, n: inP.length, est: 0, feeDecl: 0, feeBad: [] };
   inP.forEach(t => {
-    const x = am[t.aid]; if (!x) return; const fx = Core.fxOf(S, x.curr);
+    const x = am[t.aid]; if (!x) return; const fx = x.curr === 'UZS' ? 1 : x.curr === 'USD' ? (fxAt(S, dstr(t.t), meta) || Core.fxOf(S, x.curr)) : Core.fxOf(S, x.curr);      /* bitim kunidagi kurs */
     if (t.type === 'DEPOZIT') { flows.push({ t: t.t, uzs: t.uzs || 0 }); r.dep += t.uzs || 0; }
     else if (t.type === 'WITHDRAW') { flows.push({ t: t.t, uzs: -(t.uzs || 0) }); r.wd += t.uzs || 0; }
     else if (t.pay && am[t.pay] && ['DIVIDEND', 'FOIZ', 'KUPON'].indexOf(t.type) >= 0) { const pa = am[t.pay], v = t.amount * (Core.fxOf(S, pa.curr) || 1) * (pa.price || 1); if (t.type === 'DIVIDEND') r.div += v; else if (t.type === 'FOIZ') r.omInt += v; else r.coupon += v; }
@@ -80,8 +95,17 @@ function accountPeriod(S, acc, per, cfg, meta) {
       const pre = Core.position(Object.assign({}, S, { tx: S.tx.filter(q => q.acc === acc.id && q.status === 'Bajarildi' && q.t < t.t) }), acc.id).avg[x.id];
       if (pre != null) r.realized += (t.price - pre) * t.amount * fx; r.sells += t.amount * t.price * fx;
     } else if (t.type === 'BUY') r.buys += t.amount * t.price * fx;
-    if (t.fee) { const fs2 = Core.feeSplit(S, t, x, am); r.brokerage += fs2.feeIn ? fs2.feeIn * (t.price || x.price || 1) * fx : fs2.feeUzs; }
+    if (t.fee) {      /* yozuvda ko'rsatilgan komissiya (faqat tekshirish uchun): hisobotdagi summa pastda — portfeldan haqiqatda ayirilgan qismi */
+      const fs2 = Core.feeSplit(S, t, x, am), fv = fs2.feeIn ? fs2.feeIn * (t.price || x.price || 1) * fx : fs2.feeUzs * (x.curr === 'USD' ? fx / (Core.fxOf(S, 'USD') || fx || 1) : 1);
+      r.feeDecl += fv; const gross = (t.type === 'BUY' || t.type === 'SELL') ? t.amount * t.price * fx : 0;
+      if (gross > 0 && fv > 0.2 * gross) r.feeBad.push(t.id);
+    }
   });
+  /* Brokerlik va birja komissiyasi = portfel qiymatining komissiya sababli haqiqiy kamayishi: davrdagi bitimlarni komissiyasiz hisoblab, farqini olamiz.
+     Shunda komissiya noto'g'ri birlikda yozilgan yoki hisobdan ushlanmagan bo'lsa ham, summa portfel qiymatiga mos keladi va "qayta baholash" buzilmaydi. */
+  const noFee = t => (t.acc === acc.id && t.t > T0 && t.t <= T1 && (t.fee || t.xfee)) ? Object.assign({}, t, { fee: 0, xfee: 0 }) : t;
+  r.brokerage = Math.max(0, viewAt(S, acc, per.to, null, noFee).T - close.T);
+  r.feeWarn = r.feeBad.length > 0 || Math.abs(r.feeDecl - r.brokerage) > Math.max(1000, 0.05 * Math.max(r.feeDecl, r.brokerage));
   const days = dnum(per.to) - dnum(per.from) + 1, net = r.dep - r.wd, income = r.div + r.omInt + r.coupon;
   r.days = days; r.net = net; r.income = income;
   r.unreal = r.close - r.open - net - income - r.realized + r.brokerage + r.fees;   /* undirilgan xizmat haqi qayta baholash emas */      /* qayta baholash natijasi: qolgan farq */
@@ -129,16 +153,36 @@ function portfolioTable(doc, V, cfg, title) {
   items.forEach((i, k) => { const x = i.x, cost = i.avg ? i.qty * i.avg * Core.fxOf(V.S2, x.curr) : null, sh = i.val / T, over = x.group !== 'naqd' && sh > lim;
     rows.push([k + 1, x.sym + (x.name && x.name !== x.sym ? '\n' + x.name : ''), Core.GROUPS[x.group].name, qx(x, i.qty), cost != null ? nf(cost) : '—', nf(i.val), cost != null ? nf(i.val - cost) : '—', pc(sh), assetLevel(x), over ? 'LIMITDAN OSHDI' : '']); });
   rows.push({ cells: ['', 'JAMI', '', '', '', nf(V.T), '', pc(items.reduce((s, i) => s + i.val, 0) / T), '', ''], b: true, shade: true });
-  table(doc, [{ h: '№', w: 0.4 }, { h: 'Aktiv', w: 2.2 }, { h: 'Turi', w: 1.4 }, { h: 'Soni', w: 1.3, a: 'r' }, { h: 'Tannarx (so‘m)', w: 1.5, a: 'r' }, { h: 'Baholangan qiymat (so‘m)', w: 1.7, a: 'r' }, { h: 'Qayta baholash', w: 1.4, a: 'r' }, { h: 'Ulush', w: 0.9, a: 'r' }, { h: 'Ierarx.', w: 0.7, a: 'c' }, { h: 'Limit', w: 1.2 }], rows, { fs: 7.5 });
+  table(doc, [{ h: '№', w: 0.4 }, { h: 'Aktiv', w: 1.9 }, { h: 'Turi', w: 1.3 }, { h: 'Soni', w: 1.4, a: 'r' }, { h: 'Tannarx (so‘m)', w: 1.5, a: 'r' }, { h: 'Baholangan qiymat (so‘m)', w: 1.7, a: 'r' }, { h: 'Qayta baholash', w: 1.4, a: 'r' }, { h: 'Ulush', w: 1.2, a: 'r' }, { h: 'Daraja', w: 0.95, a: 'c' }, { h: 'Limit', w: 1.2 }], rows, { fs: 7.5 });
   const lv = { 1: 0, 2: 0, 3: 0 }; items.forEach(i => { lv[assetLevel(i.x)] += i.val; });
   table(doc, [{ h: 'Baholash ierarxiyasi', w: 3 }, { h: 'Qiymat (so‘m)', w: 2, a: 'r' }, { h: 'Ulush', w: 1, a: 'r' }], [1, 2, 3].map(l => [l + (l === 1 ? ' — kotirovka / nominal' : l === 2 ? ' — kuzatiladigan' : ' — kuzatilmaydigan'), nf(lv[l]), pc(lv[l] / T)]));
   note(doc, 'Limit: bitta pozitsiya portfelning ' + cfg.rate.limit + '% idan oshmasligi kerak (pul mablag‘i hisobga olinmaydi). Aktivlar saqlangan tarixiy narxlarda baholandi.');
 }
+/* Portfel tarkibi: guruhlar (kripto, aksiya, omonat…) ulushi va har guruh ichidagi aktivlar ulushi; aktiv va guruh holati bilan */
+function compositionTable(doc, V, cfg, title) {
+  h2(doc, title);
+  const items = V.items.filter(i => Math.abs(i.qty) > 1e-12 || i.val > 0.5), T = V.T || 1, lim = cfg.rate.limit / 100, est = V.estSyms || new Set(), G = {};
+  items.forEach(i => { (G[i.x.group] = G[i.x.group] || { g: i.x.group, val: 0, list: [] }); G[i.x.group].val += i.val; G[i.x.group].list.push(i); });
+  const gs = Object.keys(G).map(k => G[k]).sort((a, b) => b.val - a.val), rows = [];
+  gs.forEach((g, gi) => {
+    const info = Core.GROUPS[g.g] || { name: g.g, type: '' }, over = g.list.filter(i => g.g !== 'naqd' && i.val / T > lim).length, noPx = g.list.filter(i => est.has(i.x.sym)).length, arch = g.list.filter(i => i.x.archived).length;
+    rows.push({ cells: [gi + 1, info.name, 'Guruh' + (info.type ? ' (' + info.type + ')' : ''), 'Faol: ' + (g.list.length - arch) + ' ta aktiv' + (arch ? ', arxivda: ' + arch : '') + (over ? ' · limitdan oshgan: ' + over : ' · limit ichida') + (noPx ? ' · joriy narx: ' + noPx : ''), '', nf(g.val), pc(g.val / T), '100.00%'], b: true, shade: true });
+    g.list.sort((a, b) => b.val - a.val).forEach((i, k) => {
+      const x = i.x, basis = (x.group === 'naqd' || x.group === 'omonat' || x.group === 'obligatsiya') ? 'nominal' : est.has(x.sym) ? 'joriy narx' : 'tarixiy narx', ov = x.group !== 'naqd' && i.val / T > lim;
+      rows.push([(gi + 1) + '.' + (k + 1), x.sym + (x.name && x.name !== x.sym ? ' — ' + x.name : ''), info.name, (x.archived ? 'Arxivlangan' : 'Faol') + ' · ' + basis + (ov ? ' · LIMITDAN OSHDI' : ''), qx(x, i.qty), nf(i.val), pc(i.val / T), pc(g.val > 0 ? i.val / g.val : 0)]);
+    });
+  });
+  rows.push({ cells: ['', 'JAMI', '', gs.length + ' ta guruh, ' + items.length + ' ta aktiv', '', nf(V.T), pc(gs.reduce((q, g) => q + g.val, 0) / T), ''], b: true, shade: true });
+  table(doc, [{ h: '№', w: 0.55 }, { h: 'Guruh / aktiv', w: 2.2 }, { h: 'Turi', w: 1.3 }, { h: 'Holati', w: 2.3 }, { h: 'Soni', w: 1.5, a: 'r' }, { h: 'Qiymat (so‘m)', w: 1.5, a: 'r' }, { h: 'Portfel ulushi', w: 1.15, a: 'r' }, { h: 'Guruh ulushi', w: 1.15, a: 'r' }], rows, { fs: 7.5 });
+  note(doc, 'Guruh qatorida — guruhning butun portfeldagi ulushi, aktiv qatorida — aktivning portfeldagi ulushi va o‘z guruhi ichidagi ulushi. Holat: «tarixiy narx» — hisobot sanasiga saqlangan narx; «joriy narx» — tarixiy narx topilmadi; «nominal» — pul, omonat va obligatsiya nominal bo‘yicha.');
+}
 function f3(doc, r, cfg, S) {
   h2(doc, '1. Portfel qiymati harakati (so‘m)'); table(doc, [{ h: 'Ko‘rsatkich', w: 4 }, { h: 'Summa', w: 2, a: 'r' }], bridgeRows(r));
   h2(doc, '2. Daromadlilik (Modified Dietz)');
-  kv(doc, [['Sof foyda (kiritish va yechishsiz)', nf(r.gain) + ' so‘m', r.gain >= 0 ? GREEN : RED], ['Vaznli kapital', nf(r.wcap) + ' so‘m'], ['Komissiyagacha daromad (gross)', pc(r.gross)], ['Sof daromad (Modified Dietz)', pc(r.dietz), r.dietz >= 0 ? GREEN : RED],
-    ['Bazaviy ko‘rsatkich (omonat, yillik ' + (Core.BENCHC.rate || 0) + '%, davrga mutanosib)', pc(r.bench)], ['Sof daromad − bazaviy', pc(r.dietz - r.bench), r.dietz - r.bench >= 0 ? GREEN : RED]]);
+  const big = v => !isFinite(v) || Math.abs(v) > 10, pcs = v => big(v) ? 'hisoblab bo‘lmaydi' : pc(v), clr = v => big(v) ? RED : v >= 0 ? GREEN : RED;
+  kv(doc, [['Sof foyda (kiritish va yechishsiz)', nf(r.gain) + ' so‘m', r.gain >= 0 ? GREEN : RED], ['Vaznli kapital', nf(r.wcap) + ' so‘m'], ['Komissiyagacha daromad (gross)', pcs(r.gross), big(r.gross) ? RED : undefined], ['Sof daromad (Modified Dietz)', pcs(r.dietz), clr(r.dietz)],
+    ['Bazaviy ko‘rsatkich (omonat, yiliga ' + (Core.BENCHC.rate || 0) + '%)', pc(r.bench)], ['Sof daromad − bazaviy', pcs(r.dietz - r.bench), clr(r.dietz - r.bench)]]);
+  note(doc, 'Vaznli kapital — kapital portfelda bo‘lgan kunlarga moslab hisoblangan o‘rtacha kapital. Kapital davrning faqat bir qismida bo‘lgan bo‘lsa, foiz shu o‘rtacha (kichikroq) kapitalga nisbatan chiqadi va yillik ko‘rinishda katta bo‘lishi mumkin.' + (big(r.gross) || big(r.dietz) ? ' Ko‘rsatkich 1 000% dan oshgani uchun ishonchsiz deb belgilandi: kapital juda oz yoki ma’lumotda xato bor.' : ''));
   h2(doc, '3. Mablag‘ harakati (kiritish +, yechish −)');
   if (r.flows.length) table(doc, [{ h: 'Sana', w: 2 }, { h: 'Summa (so‘m)', w: 2, a: 'r' }, { h: 'Vazn', w: 1, a: 'r' }], r.flows.map(f => [dmy(dstr(f.t)), nf(f.uzs), (Math.max(0, (endMs(r.per.to) - f.t) / Math.max(1, endMs(r.per.to) - endMs(addD(r.per.from, -1))))).toFixed(4)])); else note(doc, 'Davr ichida mablag‘ kiritilmagan va yechilmagan.');
   h2(doc, '4. Qo‘shimcha ma’lumot');
@@ -177,17 +221,26 @@ function f9(doc, S, acc, per, cfg, meta) {
   rows.push(['Daromadlilik (Dietz)'].concat(ms.map(m => pc(m.dietz))).concat(ms.length > 1 ? [pc(ms.reduce((p, m) => p * (1 + m.dietz), 1) - 1)] : []));
   table(doc, cols, rows);
 }
-function estNote(doc, meta) { if (meta.est) note(doc, 'Diqqat: ' + meta.est + ' ta narx uchun saqlangan tarixiy narx topilmadi, joriy narx ishlatildi. Dollar kursi hisobot sanasidagi emas, joriy kurs bo‘yicha olingan.', RED); }
+function estNote(doc, meta) {
+  if (meta.est) {
+    const A = meta.estA || {}, parts = Object.keys(A).sort().slice(0, 8).map(k => k + ' (' + [...A[k]].sort().slice(0, 3).map(d => dmy(d)).join(', ') + ([...A[k]].length > 3 ? ' va yana ' + ([...A[k]].length - 3) + ' sana' : '') + ')'), more = Object.keys(A).length - parts.length;
+    note(doc, 'Diqqat: ' + Object.keys(A).length + ' ta aktiv uchun saqlangan tarixiy narx topilmadi, joriy narx ishlatildi: ' + parts.join('; ') + (more > 0 ? ' va yana ' + more + ' ta aktiv' : '') + '.', RED);
+  }
+  if (meta.fxD && meta.fxD.size) { const d = [...meta.fxD].sort(); note(doc, 'Diqqat: dollar kursi ' + d.length + ' ta sana uchun saqlanmagan (' + d.slice(0, 4).map(dmy).join(', ') + (d.length > 4 ? ' va boshqalar' : '') + '). Ular uchun eng yaqin saqlangan yoki joriy kurs ishlatildi. Kurslarni Sozlamalar → «Dollar kursi tarixi» bo‘limida kiritish yoki CBU dan yuklash mumkin.', RED); }
+}
+function feeNote(doc, r) {
+  if (r.feeWarn) note(doc, 'Diqqat: bitimlarda yozilgan komissiya (' + nf(r.feeDecl) + ' so‘m) portfel qiymatidan haqiqatda ayirilgan komissiyadan (' + nf(r.brokerage) + ' so‘m) farq qiladi' + (r.feeBad.length ? '; ' + r.feeBad.length + ' ta bitimda komissiya savdo summasining 20% idan oshgan (' + r.feeBad.slice(0, 5).join(', ') + ')' : '') + '. Hisobotda haqiqatda ayirilgan summa olindi. Tranzaksiyalar jurnalida komissiya summasi va valyutasini tekshiring.', RED);
+}
 
 async function clientDoc(S, acc, kind, ref, cfg, stamp, owner) {
   const per = periodOf(kind, ref), meta = {}, r = accountPeriod(S, acc, per, cfg, meta), title = { oylik: 'Oylik hisobot', chorak: 'Chorak hisoboti', yillik: 'Yillik hisobot va soliq ma’lumotnomasi' }[kind];
   const doc = newDoc({ title: title + ' · ' + owner + ' · ' + per.label, stamp, co: cfg.co.name });
   header(doc, title + ': ' + per.label, 'Mijoz: ' + owner + ' · Hisob: ' + acc.name + ' (' + acc.id + ') · Shartnoma № IB-' + acc.id + '/' + per.to.slice(0, 4) + ' · Davr: ' + dmy(per.from) + ' – ' + dmy(per.to));
-  if (kind === 'oylik') { f3(doc, r, cfg, S); portfolioTable(doc, r.closeV, cfg, 'Portfel tarkibi (davr oxiriga)'); f9(doc, S, acc, per, cfg, meta); }
-  else if (kind === 'chorak') { f3(doc, r, cfg, S); portfolioTable(doc, r.closeV, cfg, 'Portfel tarkibi va baholash (F4)'); f5(doc, r, cfg); f9(doc, S, acc, per, cfg, meta); f7(doc, r, cfg, S); }
-  else { f3(doc, r, cfg, S); f5(doc, r, cfg); f7(doc, r, cfg, S); portfolioTable(doc, r.closeV, cfg, 'Yil oxiridagi portfel (F4)');
+  if (kind === 'oylik') { f3(doc, r, cfg, S); compositionTable(doc, r.closeV, cfg, 'Portfel tarkibi (davr oxiriga)'); portfolioTable(doc, r.closeV, cfg, 'Aktivlar bo‘yicha baholash (F4)'); f9(doc, S, acc, per, cfg, meta); }
+  else if (kind === 'chorak') { f3(doc, r, cfg, S); compositionTable(doc, r.closeV, cfg, 'Portfel tarkibi (davr oxiriga)'); portfolioTable(doc, r.closeV, cfg, 'Aktivlar bo‘yicha baholash (F4)'); f5(doc, r, cfg); f9(doc, S, acc, per, cfg, meta); f7(doc, r, cfg, S); }
+  else { f3(doc, r, cfg, S); f5(doc, r, cfg); f7(doc, r, cfg, S); compositionTable(doc, r.closeV, cfg, 'Portfel tarkibi (davr oxiriga)'); portfolioTable(doc, r.closeV, cfg, 'Yil oxiridagi portfel (F4)');
     h2(doc, 'Choraklar kesimida'); const qs = [1, 2, 3, 4].map(q => accountPeriod(S, acc, periodOf('chorak', ref + '-Q' + q), cfg, meta)); table(doc, [{ h: 'Chorak', w: 1 }, { h: 'Boshida', w: 1.6, a: 'r' }, { h: 'Kiritish − yechish', w: 1.6, a: 'r' }, { h: 'Oxirida', w: 1.6, a: 'r' }, { h: 'Sof foyda', w: 1.6, a: 'r' }, { h: 'Daromadlilik', w: 1.1, a: 'r' }], qs.map(q => [q.per.label.slice(0, 8), nf(q.open), nf(q.net), nf(q.close), nf(q.gain), pc(q.dietz)])); }
-  estNote(doc, meta);
+  feeNote(doc, r); estNote(doc, meta);
   note(doc, 'Hisobotni olgan kundan boshlab shartnomadagi muddat ichida e‘tiroz bildirilmasa, hisobot tasdiqlangan hisoblanadi (shartnoma 6.7-band). Bu hisobot avtomatik tayyorlangan, daromad kafolatlanmaydi.');
   signLine(doc, ['Boshqaruvchi: ' + (cfg.co.head || '____________') + '   M.O‘.', 'Sana: ' + dmy(dstr(Date.now()))]);
   return Object.assign({ r }, await seal(doc));
@@ -347,9 +400,20 @@ function verifyInfo(id, h) {
   const d = db.get('repdoc', id), same = rec.signed.src ? true : (d ? contentHash(d) === rec.signed.code : false);
   return { ok: true, id: rec.id, kind: rec.kind, ref: rec.ref, ver: rec.ver, signedBy: rec.signed.by, signedAt: rec.signed.t, code: rec.signed.code.slice(0, 16), match: !h || h === rec.signed.code.slice(0, 16), intact: fileOk && same, drive: rec.drive ? rec.drive.link : '' };
 }
+/* Hisobot davri uchun yetishmayotgan dollar kurslarini CBU arxividan yuklashga urinadi (server `fxFetch` beradi); bo'lmasa jim o'tadi. Joriy kursni ham yozib qo'yadi. */
+async function prepFx(S, st, kind, ref, accId) {
+  try {
+    const cur = st && st.fx && st.fx.USD; if (cur > 0) fxh.rec(cur);
+    if (!module.exports.fxFetch) return;
+    const per = periodOf(kind === 'napp' || kind === 'soliq' ? 'napp' : kind, ref), q0 = kind === 'napp' || kind === 'soliq' ? periodOf('napp', quarterBefore(ref, 3)).from : per.from, from = addD(q0, -1), today = dstr(Date.now());
+    const days = []; for (let d = dnum(from); d <= dnum(per.to) && d <= dnum(today); d += 1) { const ds = Core.dayStr(d); if (ds === from || ds === per.to || ds.slice(8) === '01' || Core.dayStr(d + 1).slice(8) === '01') days.push(ds); }
+    S.tx.filter(t => (!accId || t.acc === accId) && t.status === 'Bajarildi' && t.t >= endMs(from) && t.t <= endMs(per.to)).forEach(t => days.push(dstr(t.t)));
+    await fxh.backfill(days, module.exports.fxFetch, 60);
+  } catch (e) { /* kurs yuklash ixtiyoriy */ }
+}
 /* kind: oylik|chorak|yillik (mijoz, accId kerak) yoki napp|soliq (admin) */
 async function generate(S, st, kind, ref, accId, opt) {
-  opt = opt || {}; const cfg = conf(st), stamp = dmy(dstr(Date.now())) + ' ' + new Date(Date.now() + TZ).toISOString().slice(11, 16);
+  opt = opt || {}; await prepFx(S, st, kind, ref, accId); const cfg = conf(st), stamp = dmy(dstr(Date.now())) + ' ' + new Date(Date.now() + TZ).toISOString().slice(11, 16);
   Core.BENCHC.rate = st.benchRate != null ? st.benchRate : 25; Core.BENCHC.pay = st.benchPay || 'none';
   if (kind === 'napp' || kind === 'soliq') {
     if (!opt.force && exists('admin', kind, ref)) return null;

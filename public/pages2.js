@@ -702,7 +702,20 @@
       return '<div class="stack">' + bar + z + '</div>';
     }
     return h.replace('<div class="stack">', '<div class="stack">' + bar) + '<section class="card stack"><h2>Dollar kursi</h2><form data-form="sys" class="stack"><div class="form-grid">' + fld('Dollar kursi (so‘m)' + (s.fxT ? ' — yangilangan ' + fdt(s.fxT) : ''), '<input type="number" step="any" min="0" placeholder="' + (s.fx.USD || '') + '"' + bind('sy_usd') + '>') + '</div>' +
-      '<label class="switch"><input type="checkbox" data-bind="sy_auto"' + ((ST.f.sy_auto != null ? ST.f.sy_auto : s.fxAuto) ? ' checked' : '') + '> Dollar kursini CBU (Markaziy bank) dan avtomatik olish</label><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>' + feeCard() + '</div>';
+      '<label class="switch"><input type="checkbox" data-bind="sy_auto"' + ((ST.f.sy_auto != null ? ST.f.sy_auto : s.fxAuto) ? ' checked' : '') + '> Dollar kursini CBU (Markaziy bank) dan avtomatik olish</label><div class="row"><button class="btn" type="submit">Saqlash</button></div></form></section>' + fxHistCard() + feeCard() + '</div>';
+  }
+  /* Dollar kursi tarixi: hisobotlar o'tgan sanalar uchun shu kursdan foydalanadi */
+  B.acts.fxlist = function () { return B.api('GET', '/api/fx/hist').then(function (r) { ST.fxh = r; B.rerender(); }).catch(function (e) { B.toast(e.message || 'Xato'); }); };
+  B.forms.fxadd = function () { var f = ST.f; return B.run(B.api('POST', '/api/fx/hist', { date: f.fx_d || fxToday(), rate: +f.fx_r }), 'Kurs saqlandi').then(function () { delete f.fx_r; return B.acts.fxlist(); }); };
+  B.forms.fxcbu = function () { var f = ST.f; return B.run(B.api('POST', '/api/fx/backfill', { from: f.fx_f || fxAgo(), to: f.fx_t || fxToday() }), 'CBU kurslari yuklandi').then(function () { return B.acts.fxlist(); }); };
+  function fxToday() { return new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10); }
+  function fxAgo() { return new Date(Date.now() + 5 * 36e5 - 90 * 864e5).toISOString().slice(0, 10); }
+  function fxHistCard() {
+    var f = ST.f, L = ST.fxh;
+    var list = L ? (L.list.length ? '<table class="tbl"><thead><tr><th>Sana</th><th>Kurs (so‘m)</th><th>Manba</th></tr></thead><tbody>' + L.list.slice(0, 40).map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.rate) + '</td><td>' + esc(x.src) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted">Hozircha saqlangan kurs yo‘q.</p>') : '';
+    return '<section class="card stack"><h2>Dollar kursi tarixi</h2><p class="sub">Hisobotlar o‘tgan sanalar uchun shu kunning dollar kursini oladi. Kurs har kuni avtomatik yoziladi; o‘tgan kunlarni CBU arxividan yuklash yoki qo‘lda kiritish mumkin. Kurs bo‘lmagan sanada hisobotda ogohlantirish chiqadi.</p>' +
+      '<form data-form="fxadd" class="stack"><div class="form-grid">' + fld('Sana', '<input type="date"' + bind('fx_d').replace('value=""', 'value="' + fxToday() + '"') + '>') + fld('Kurs (so‘m)', '<input type="number" step="any" min="0"' + bind('fx_r') + '>') + '</div><div class="row"><button class="btn" type="submit">Kursni saqlash</button></div></form>' +
+      '<form data-form="fxcbu" class="stack"><div class="form-grid">' + fld('CBU dan: boshlanish sanasi', '<input type="date"' + bind('fx_f').replace('value=""', 'value="' + fxAgo() + '"') + '>') + fld('Tugash sanasi', '<input type="date"' + bind('fx_t').replace('value=""', 'value="' + fxToday() + '"') + '>') + '</div><div class="row"><button class="btn" type="submit">CBU dan yuklash</button><button type="button" class="btn ghost" data-act="fxlist">Saqlangan kurslarni ko‘rsatish</button></div></form>' + list + '</section>';
   }
   /* Birjalar komissiyasi: stavka (%) va valyuta — admin o'zgartiradi */
   var FEE_V = [['Jet.uz', 'Jet.uz (milliy aksiyalar)'], ['Bitget', 'Bitget (kripto)'], ['Binance', 'Binance (kripto)'], ['IBKR', 'IBKR (xalqaro aksiya, metall)']];
