@@ -64,7 +64,14 @@ function render(blocks, meta, opts) {
     rows.forEach(r => { if (Array.isArray(r)) drawRow(r); else drawRow(r.cells, r); });
     doc.font('R').fontSize(9); doc.y += 4;
   };
-  const dKv = b => { const w1 = b.w1 || 230; b.pairs.forEach(p => { ensure(14); const y = doc.y; doc.font('R').fontSize(9).fillColor(MUTED).text(p[0], 40, y, { width: w1 }); doc.font('B').fillColor(p[2] || INK).text(String(p[1]), 40 + w1, y, { width: doc.page.width - 80 - w1 }); doc.y = Math.max(doc.y, y + 12); }); doc.font('R').fillColor(INK); doc.moveDown(0.3); };
+  const dKv = b => {
+    const w1 = b.w1 || 230, w2 = doc.page.width - 80 - w1;
+    b.pairs.forEach(p => {
+      doc.font('R').fontSize(9); const h1 = doc.heightOfString(String(p[0]), { width: w1 }); doc.font('B'); const h2 = doc.heightOfString(String(p[1]), { width: w2 }), h = Math.max(h1, h2, 11);
+      ensure(h + 3); const y = doc.y;      /* uzun yozuv keyingi qatorga o'tsa, qator balandligi shunga moslanadi (yozuvlar qo'shilib ketmasin) */
+      doc.font('R').fontSize(9).fillColor(MUTED).text(p[0], 40, y, { width: w1 }); doc.font('B').fillColor(p[2] || INK).text(String(p[1]), 40 + w1, y, { width: w2 }); doc.y = y + h + 3;
+    }); doc.font('R').fillColor(INK); doc.moveDown(0.3);
+  };
   const dSign = b => { ensure(50); doc.moveDown(1.2); const y = doc.y; b.who.forEach((w, i) => { const x = 40 + i * 250; doc.moveTo(x, y + 14).lineTo(x + 170, y + 14).lineWidth(0.5).strokeColor(MUTED).stroke(); doc.font('R').fontSize(8).fillColor(MUTED).text(w, x, y + 17); }); doc.y = y + 34; doc.fillColor(INK).fontSize(9); };
   /* shartnoma bloklari: sarlavha, asosiy matn (qalin so'zlar bilan, ikki tomonga tekislangan) va elektron imzo qutilari */
   const dTitle = b => { ensure(60); doc.moveDown(0.4); doc.font('B').fontSize(13).fillColor(INK).text(b.text, 40, doc.y, { width: W(), align: 'center' }); doc.moveDown(0.5); doc.font('R').fontSize(9); };

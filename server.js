@@ -16,6 +16,7 @@ const esign = require('./src/esign');
 const chat = require('./src/chat');
 const profile = require('./src/profile');
 const hist = require('./src/hist');
+const fxh = require('./src/fxhist');
 const tabular = require('./src/tabular');
 const accounting = require('./src/accounting');
 const quarters = require('./src/quarters');
@@ -1067,7 +1068,7 @@ app.post('/api/exchanges/test', A, wrap(async (req, res) => {
 /* ---------------- Sozlamalar, narxlar, import ---------------- */
 app.post('/api/settings', A, wrap((req, res) => {
   const s = settings(), b = req.body || {};
-  if (b.fx && b.fx.USD !== undefined) { const v = +b.fx.USD; if (!(v > 0)) throw bad('Dollar kursi musbat bo‘lsin.'); s.fx = { USD: v }; s.fxT = now(); }
+  if (b.fx && b.fx.USD !== undefined) { const v = +b.fx.USD; if (!(v > 0)) throw bad('Dollar kursi musbat bo‘lsin.'); s.fx = { USD: v }; s.fxT = now(); fxh.rec(v); }
   ['autoRel', 'fxAuto'].forEach(k => { if (b[k] !== undefined) s[k] = !!b[k]; });
   if (b.trade !== undefined) { if (['sim', 'real'].indexOf(b.trade) < 0) throw bad('Savdo rejimi noto‘g‘ri.'); s.sim = b.trade === 'sim'; }
   if (b.ext !== undefined) { if (['kesh', 'jonli'].indexOf(b.ext) < 0) throw bad('Ma‘lumot rejimi noto‘g‘ri.'); s.ext = b.ext; applyExt(); scheduleRefresh(); }
@@ -1116,7 +1117,7 @@ async function refreshPrices() {
   if (refreshing) return { skipped: true }; refreshing = true;
   try {
     const st = settings(), report = { fx: null, assets: {} };
-    if (st.fxAuto) { try { const r = await sources.cbuUsd(); st.fx = { USD: r }; st.fxT = now(); report.fx = r; } catch (e) { report.fx = 'xato: ' + e.message; } }
+    if (st.fxAuto) { try { const r = await sources.cbuUsd(); st.fx = { USD: r }; st.fxT = now(); report.fx = r; fxh.rec(r); } catch (e) { report.fx = 'xato: ' + e.message; } }
     const assets = db.all('assets').filter(a => !a.archived && a.src);
     const res = await sources.refreshAll(assets);
     db.tx(() => {
@@ -1359,6 +1360,21 @@ app.post('/api/history/import', A, wrap((req, res) => {
   req.ad = out.map(x => x.name + ': ' + (x.error ? 'xato' : x.sym + ' +' + x.added + '/~' + x.changed)).join('; ').slice(0, 500);
   res.json({ ok: true, files: out });
 }));
+/* Dollar kursi tarixi (hisobotlar o'tgan sanalar uchun shundan foydalanadi) */
+reports.fxFetch = day => process.env.FX_MOCK ? Promise.resolve(+process.env.FX_MOCK) : sources.cbuUsdOn(day);
+app.get('/api/fx/hist', A, wrap((req, res) => { const l = fxh.list(); res.json({ ok: true, n: l.length, list: l.slice(-120).reverse() }); }));
+app.post('/api/fx/hist', A, wrap((req, res) => {
+  const b = req.body || {}, rate = +b.rate, date = String(b.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) throw bad('Sanani to‘g‘ri kiriting.');
+  if (!(rate > 100 && rate < 1e6)) throw bad('Dollar kursi so‘mda, 100 dan katta bo‘lsin.');
+  fxh.set(date, rate, 'qo‘lda'); req.ad = 'Dollar kursi ' + date + ' = ' + rate; res.json({ ok: true });
+}));
+app.post('/api/fx/backfill', A, wrap(async (req, res) => {
+  const b = req.body || {}, f = String(b.from || ''), t = String(b.to || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || f > t) throw bad('Davrni to‘g‘ri kiriting.');
+  const days = []; for (let d = Core.dayNum(f); d <= Core.dayNum(t) && days.length < 400; d++) days.push(Core.dayStr(d));
+  const r = await fxh.backfill(days, reports.fxFetch, 400); req.ad = 'CBU dan kurs yuklandi: ' + JSON.stringify(r); res.json({ ok: true, result: r });
+}));
 app.get('/api/history/status', A, wrap((req, res) => {
   const st = {}; hist.stats().forEach(x => { st[x.id] = x; });
   res.json({ uzseHist: settings().uzseHist || '', assets: db.all('assets').filter(a => !a.archived && a.group !== 'naqd').map(a => Object.assign({ id: a.id, sym: a.sym, name: a.name, isin: isinOf(a), hurl: !!histUrl(a), prov: hasProv(a), hsyncT: a.hsyncT || null, hsyncErr: a.hsyncErr || null, bfT: a.bfT || null, bfErr: a.bfErr || null, bfFull: !!a.bfFull }, st[a.id] || { n: 0 })) });
@@ -1530,7 +1546,7 @@ function bootAdmin() {
 }
 const PORT = +(process.env.PORT || 3000);
 if (require.main === module) {
-  settings(); bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } applyExt(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
+  settings(); try { const c = settings().fx.USD; if (c > 0) fxh.rec(c); setInterval(() => { const c2 = settings().fx.USD; if (c2 > 0) fxh.rec(c2); }, 3600e3); } catch (e) { /* kurs tarixi ixtiyoriy */ } bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } applyExt(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
   /* uzse.uz kunlik yangilash: har 30 daqiqada (havola sozlangan bo'lsa); seans 16:00 dan keyin ham ishlaydi */
   setInterval(() => syncAllHist().catch(e => console.error('tarix yangilash:', e.message)), 5 * 60e3); setTimeout(() => { db.all('assets').forEach(x => seedPrice(x.id)); syncAllHist().catch(() => { }); }, 15000);
   app.listen(PORT, () => {
