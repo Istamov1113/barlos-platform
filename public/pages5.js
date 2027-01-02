@@ -109,8 +109,9 @@
   function pageAmal() {
     if (!B.isStaff()) return '';
     var tab = ST.amTab || 'list', tabs = [['list', 'Tranzaksiyalar'], ['req', 'So‘rovlar va mablag‘lar']];
-    var h = '<div class="stack"><div class="row sb" style="flex-wrap:wrap;gap:8px"><div class="seg tabs" role="tablist">' + tabs.map(function (t) { return '<button data-act="amtab" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + '<span class="row" style="gap:8px"><button class="btn ghost" data-act="impopen">⬆ Excel’dan kiritish</button>' + (W.open ? '' : '<button class="btn" data-act="amalopen">＋ Yangi amal</button>') + '</span></div>';
+    var h = '<div class="stack"><div class="row sb" style="flex-wrap:wrap;gap:8px"><div class="seg tabs" role="tablist">' + tabs.map(function (t) { return '<button data-act="amtab" data-v="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' + '<span class="row" style="gap:8px"><button class="btn" data-act="entopen">✎ Yagona kiritish</button> <button class="btn ghost" data-act="impopen">⬆ Excel’dan kiritish</button>' + (W.open ? '' : '<button class="btn" data-act="amalopen">＋ Yangi amal</button>') + '</span></div>';
     if (W.open) h += wizard();
+    if (B.entryCard) h += B.entryCard();
     if (B.importCard) h += B.importCard();
     return h + (tab === 'req' ? B.pages.funds() : B.pages.tranz()) + '</div>';
   }

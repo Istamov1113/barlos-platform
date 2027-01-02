@@ -5,7 +5,7 @@
   var GROUPS = {
     kripto: { name: 'Kripto', type: 'foizsiz', ch: 'Bitget', dec: 8, k: 0.7285, step: 0.000001, min: 5, venue: 'Bitget' },
     xalqaro: { name: 'Xalqaro aksiya', type: 'foizsiz', ch: 'IBKR', dec: 4, k: 1.006, step: 0.0001, min: 1, venue: 'IBKR' },
-    milliy: { name: 'Milliy aksiya', type: 'foizsiz', ch: 'Jet.uz', dec: 0, k: 0.9635, step: 1, min: 0, venue: 'Jet.uz' },
+    milliy: { name: 'Milliy aksiya', type: 'foizsiz', ch: 'Jett.uz', dec: 0, k: 0.9635, step: 1, min: 0, venue: 'Jett.uz' },
     metall: { name: 'Qimmatbaho metallar', type: 'foizsiz', ch: 'IBKR', dec: 4, k: 1.006, step: 0.0001, min: 1, venue: 'IBKR' },
     omonat: { name: 'Omonat', type: 'foizli', ch: 'Bank', dec: 0, k: 1.199, step: 1, min: 0, venue: 'Bank' },
     obligatsiya: { name: 'Obligatsiya', type: 'foizli', ch: 'Bank', dec: 0, k: 1.198, step: 1, min: 0, venue: 'Bank' },
@@ -34,16 +34,25 @@
     }
     var c = cashAsset(S); return c && c.id !== x.id ? c : null;
   }
-  function venueOf(x) { return x.venue || (x.sym === 'USDT' ? 'Bitget' : GROUPS[x.group].venue); }
+  /* Joy (birja/bank) nomi bitta ko'rinishda: Jet.uz / jet.uz / Jett.uz / jett → «Jett.uz»; boshqalari katta-kichik harfi bilan to'g'rilanadi */
+  var VEN_CANON = ['Bitget', 'Binance', 'IBKR', 'Jett.uz', 'Multicard', 'Bank'];
+  function normVenue(v) {
+    v = String(v == null ? '' : v).trim(); if (!v) return v;
+    var k = v.toLowerCase().replace(/\s+/g, ''); if (/^jett?(\.?uz)?$/.test(k)) return 'Jett.uz';
+    var f = VEN_CANON.filter(function (c) { return c.toLowerCase() === k; })[0]; return f || v;
+  }
+  /* «Bank → Binance» ko'rinishidagi yozuvning har ikki tomonini to'g'rilaydi */
+  function normEx(ex) { var s = String(ex == null ? '' : ex); if (!s.trim()) return ''; return s.split(/\s*(?:→|->)\s*/).map(normVenue).join(' → '); }
+  function venueOf(x) { return normVenue(x.venue || (x.sym === 'USDT' ? 'Bitget' : GROUPS[x.group].venue)); }
   function isAuto(x) { return x.group === 'kripto' || x.group === 'xalqaro' || x.group === 'metall'; }
   function tradable(x) { return x.price != null && x.group !== 'naqd'; }
 
-  /* Komissiya birjaga qarab: stavka (%) va valyuta. Jet.uz — doim so'mda; Bitget/Binance — AUTO (sotib olishda aktivning o'zida,
+  /* Komissiya birjaga qarab: stavka (%) va valyuta. Jett.uz — doim so'mda (olishda ham, sotishda ham); Bitget/Binance — AUTO (sotib olishda aktivning o'zida,
      sotishda USDT); IBKR — USD. Admin Sozlamalarda o'zgartiradi (S.fees). cur: AUTO | UZS | USD | USDT */
-  var FEE_DEF = { 'Jet.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' }, Bank: { rate: 0, cur: 'UZS' }, Multicard: { rate: 0.99, cur: 'UZS' } };
+  var FEE_DEF = { 'Jett.uz': { rate: 0.99, cur: 'UZS' }, Bitget: { rate: 0.1, cur: 'AUTO' }, Binance: { rate: 0.1, cur: 'AUTO' }, IBKR: { rate: 0.1, cur: 'USD' }, Bank: { rate: 0, cur: 'UZS' }, Multicard: { rate: 0.99, cur: 'UZS' } };
   var FEE_CUR = ['AUTO', 'UZS', 'USD', 'USDT'];
   function feeCfg(S, venue) {
-    var c = (S && S.fees && S.fees[venue]) || {}, d = FEE_DEF[venue] || { rate: 0.1, cur: 'AUTO' };
+    venue = normVenue(venue); var F = (S && S.fees) || {}, c = F[venue] || F[Object.keys(F).filter(function (k) { return normVenue(k) === venue; })[0]] || {}, d = FEE_DEF[venue] || { rate: 0.1, cur: 'AUTO' };
     return { rate: c.rate != null && c.rate !== '' && isFinite(+c.rate) ? +c.rate : d.rate, cur: FEE_CUR.indexOf(c.cur) >= 0 ? c.cur : d.cur };
   }
   /* Komissiya valyutasi (kod): qo'lda kiritilgan komissiyada valyuta ko'rsatilmasa shu ishlatiladi */
@@ -118,7 +127,7 @@
   /* ---------- Joylashuv: aktivlar qaysi birja/bankda turibdi ----------
      Har bir tranzaksiyada `ex` (birja) bor. Aktiv shu joyga tushadi/shu joydan chiqadi. Birjada yetmasa (eski ma'lumotlar), avval shu birjadan,
      keyin qolgan joylardan (eng kattasidan) olinadi — shu sababli jami har doim position() bilan bir xil bo'ladi. MOVE — joylar orasida ko'chirish. */
-  function exParts(ex) { var p = String(ex || '').split(/\s*(?:→|->)\s*/); return { from: p[0] || '', to: p[1] || p[0] || '' }; }
+  function exParts(ex) { var p = normEx(ex).split(' → '); return { from: p[0] || '', to: p[1] || p[0] || '' }; }
   function byVenue(S, accId) {
     var am = assetMap(S), vq = {}, av = {}, bq = {};
     function q(id) { return vq[id] || (vq[id] = {}); }
@@ -175,10 +184,10 @@
     return { q: vq, avg: avg };
   }
   /* Barcha joylar ro'yxati: odatiy + tranzaksiyalarda uchragan + aktivlarda ko'rsatilgan */
-  var VENUES_DEF = ['Bitget', 'Binance', 'IBKR', 'Jet.uz', 'Multicard', 'Bank'];
+  var VENUES_DEF = VEN_CANON.slice();
   function venueList(S) {
     var seen = {}, out = [];
-    function put(v) { v = String(v || '').trim(); if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; out.push(v); } }
+    function put(v) { v = normVenue(v); if (v && !seen[v.toLowerCase()]) { seen[v.toLowerCase()] = 1; out.push(v); } }
     VENUES_DEF.forEach(put);
     (S.venues || []).forEach(put);
     S.assets.forEach(function (x) { put(venueOf(x)); });
@@ -393,7 +402,7 @@
      'Bekor' — bajarilmagan yopilgan holatlar (rad, bekor, muddati o'tgan). Eski yozuvlar holatidan aniqlanadi. */
   function stageOf(o) { return o.stage || (o.status === 'Kutilmoqda' ? 'Signal' : o.status === 'Bajarilgan' ? 'Yakunlangan' : 'Bekor'); }
   /* Admin tanlay oladigan birjalar (aktiv guruhiga qarab) */
-  var EXCH_BY = { kripto: ['Bitget', 'Binance'], xalqaro: ['IBKR', 'Bitget'], metall: ['IBKR', 'Bitget'], milliy: ['Jet.uz'], omonat: ['Bank'], obligatsiya: ['Bank'], naqd: ['Bank'] };
+  var EXCH_BY = { kripto: ['Bitget', 'Binance'], xalqaro: ['IBKR', 'Bitget'], metall: ['IBKR', 'Bitget'], milliy: ['Jett.uz'], omonat: ['Bank'], obligatsiya: ['Bank'], naqd: ['Bank'] };
   function exchOpts(x) { var l = (EXCH_BY[x.group] || ['Bank']).slice(), v = venueOf(x); if (l.indexOf(v) < 0) l.unshift(v); return l; }
   /* Birjada bajarilgan haqiqiy natija (qty, price, fee) bo'yicha mijozlarga taqsimot yozuvlari: rejadagi ulushlar bajarilgan hajmga moslanadi */
   function fillTx(S, order, fill, by, chan, blk, t) {
@@ -621,7 +630,7 @@
   }
 
   var Core = { GROUPS: GROUPS, GKEYS: GKEYS, STATUS: STATUS, TYPES: TYPES, SET: SET, BENCH_RATE: BENCH_RATE, BENCHC: BENCHC, FEE: FEE, fxOf: fxOf, assetMap: assetMap, cashAsset: cashAsset,
-    venueOf: venueOf, payAm: payAm, byVenue: byVenue, venueList: venueList, exParts: exParts, feeAsOther: feeAsOther, VENUES_DEF: VENUES_DEF, feeCfg: feeCfg, feeCur: feeCur, feeSplit: feeSplit, FEE_DEF: FEE_DEF, FEE_CUR: FEE_CUR, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
+    venueOf: venueOf, normVenue: normVenue, normEx: normEx, payAm: payAm, byVenue: byVenue, venueList: venueList, exParts: exParts, feeAsOther: feeAsOther, VENUES_DEF: VENUES_DEF, feeCfg: feeCfg, feeCur: feeCur, feeSplit: feeSplit, FEE_DEF: FEE_DEF, FEE_CUR: FEE_CUR, settleAsset: settleAsset, isAuto: isAuto, tradable: tradable, feeOf: feeOf, position: position, val: val, targetOf: targetOf, view: view, held: held, band: band, analyze: analyze,
     netDep: netDep, bench: bench, quarter: quarter, decide: decide, clientCalc: clientCalc, poolRun: poolRun, snap: snap, checkTx: checkTx, orderTx: orderTx, fillTx: fillTx, stageOf: stageOf, exchOpts: exchOpts, groupSums: groupSums, accLabel: accLabel, accrue: accrue, stochRsi: stochRsi, typeTarget: typeTarget, STOCH_DEF: STOCH_DEF, dayNum: dayNum, dayStr: dayStr, addMonths: addMonths, depState: depState, depDue: depDue, bondSched: bondSched, bondAccrued: bondAccrued, bondYtm: bondYtm, bondSignal: bondSignal, bondDue: bondDue, qtyAt: qtyAt, assetStats: assetStats, assetTx: assetTx };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof self !== 'undefined' ? self : this);

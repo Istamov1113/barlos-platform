@@ -81,7 +81,7 @@ const toUzs = (S, x, amt, price) => amt * (price != null ? price : (x.price || 1
 function accountPeriod(S, acc, per, cfg, meta) {
   const open = viewAt(S, acc, addD(per.from, -1), meta), close = viewAt(S, acc, per.to, meta), T0 = endMs(addD(per.from, -1)), T1 = endMs(per.to);
   const am = Core.assetMap(S), inP = S.tx.filter(t => t.acc === acc.id && t.status === 'Bajarildi' && t.t > T0 && t.t <= T1).sort((a, b) => a.t - b.t);
-  const flows = [], r = { acc, per, open: open.T, close: close.T, openV: open, closeV: close, flows, dep: 0, wd: 0, div: 0, omInt: 0, coupon: 0, realized: 0, brokerage: 0, buys: 0, sells: 0, fees: 0, n: inP.length, est: 0, feeDecl: 0, feeBad: [] };
+  const flows = [], r = { acc, per, open: open.T, close: close.T, openV: open, closeV: close, flows, dep: 0, wd: 0, div: 0, omInt: 0, coupon: 0, realized: 0, brokerage: 0, buys: 0, sells: 0, fees: 0, n: inP.length, est: 0, feeBad: [] };
   inP.forEach(t => {
     const x = am[t.aid]; if (!x) return; const fx = x.curr === 'UZS' ? 1 : x.curr === 'USD' ? (fxAt(S, dstr(t.t), meta) || Core.fxOf(S, x.curr)) : Core.fxOf(S, x.curr);      /* bitim kunidagi kurs */
     if (t.type === 'DEPOZIT') { flows.push({ t: t.t, uzs: t.uzs || 0 }); r.dep += t.uzs || 0; }
@@ -95,17 +95,12 @@ function accountPeriod(S, acc, per, cfg, meta) {
       const pre = Core.position(Object.assign({}, S, { tx: S.tx.filter(q => q.acc === acc.id && q.status === 'Bajarildi' && q.t < t.t) }), acc.id).avg[x.id];
       if (pre != null) r.realized += (t.price - pre) * t.amount * fx; r.sells += t.amount * t.price * fx;
     } else if (t.type === 'BUY') r.buys += t.amount * t.price * fx;
-    if (t.fee) {      /* yozuvda ko'rsatilgan komissiya (faqat tekshirish uchun): hisobotdagi summa pastda — portfeldan haqiqatda ayirilgan qismi */
-      const fs2 = Core.feeSplit(S, t, x, am), fv = fs2.feeIn ? fs2.feeIn * (t.price || x.price || 1) * fx : fs2.feeUzs * (x.curr === 'USD' ? fx / (Core.fxOf(S, 'USD') || fx || 1) : 1);
-      r.feeDecl += fv; const gross = (t.type === 'BUY' || t.type === 'SELL') ? t.amount * t.price * fx : 0;
-      if (gross > 0 && fv > 0.2 * gross) r.feeBad.push(t.id);
+    if (t.fee) {      /* bitimlarda yozilgan komissiya — avvalgi hisob tartibi */
+      const fs2 = Core.feeSplit(S, t, x, am), fv = fs2.feeIn ? fs2.feeIn * (t.price || x.price || 1) * fx : fs2.feeUzs;
+      r.brokerage += fv; const gross = (t.type === 'BUY' || t.type === 'SELL') ? t.amount * t.price * fx : 0;
+      if (gross > 0 && fv > 0.2 * gross) r.feeBad.push(t.id);      /* komissiya savdo summasining 20% idan oshsa — faqat eslatma */
     }
   });
-  /* Brokerlik va birja komissiyasi = portfel qiymatining komissiya sababli haqiqiy kamayishi: davrdagi bitimlarni komissiyasiz hisoblab, farqini olamiz.
-     Shunda komissiya noto'g'ri birlikda yozilgan yoki hisobdan ushlanmagan bo'lsa ham, summa portfel qiymatiga mos keladi va "qayta baholash" buzilmaydi. */
-  const noFee = t => (t.acc === acc.id && t.t > T0 && t.t <= T1 && (t.fee || t.xfee)) ? Object.assign({}, t, { fee: 0, xfee: 0 }) : t;
-  r.brokerage = Math.max(0, viewAt(S, acc, per.to, null, noFee).T - close.T);
-  r.feeWarn = r.feeBad.length > 0 || Math.abs(r.feeDecl - r.brokerage) > Math.max(1000, 0.05 * Math.max(r.feeDecl, r.brokerage));
   const days = dnum(per.to) - dnum(per.from) + 1, net = r.dep - r.wd, income = r.div + r.omInt + r.coupon;
   r.days = days; r.net = net; r.income = income;
   r.unreal = r.close - r.open - net - income - r.realized + r.brokerage + r.fees;   /* undirilgan xizmat haqi qayta baholash emas */      /* qayta baholash natijasi: qolgan farq */
@@ -229,7 +224,7 @@ function estNote(doc, meta) {
   if (meta.fxD && meta.fxD.size) { const d = [...meta.fxD].sort(); note(doc, 'Diqqat: dollar kursi ' + d.length + ' ta sana uchun saqlanmagan (' + d.slice(0, 4).map(dmy).join(', ') + (d.length > 4 ? ' va boshqalar' : '') + '). Ular uchun eng yaqin saqlangan yoki joriy kurs ishlatildi. Kurslarni Sozlamalar → «Dollar kursi tarixi» bo‘limida kiritish yoki CBU dan yuklash mumkin.', RED); }
 }
 function feeNote(doc, r) {
-  if (r.feeWarn) note(doc, 'Diqqat: bitimlarda yozilgan komissiya (' + nf(r.feeDecl) + ' so‘m) portfel qiymatidan haqiqatda ayirilgan komissiyadan (' + nf(r.brokerage) + ' so‘m) farq qiladi' + (r.feeBad.length ? '; ' + r.feeBad.length + ' ta bitimda komissiya savdo summasining 20% idan oshgan (' + r.feeBad.slice(0, 5).join(', ') + ')' : '') + '. Hisobotda haqiqatda ayirilgan summa olindi. Tranzaksiyalar jurnalida komissiya summasi va valyutasini tekshiring.', RED);
+  if (r.feeBad && r.feeBad.length) note(doc, 'Eslatma: ' + r.feeBad.length + ' ta bitimda komissiya savdo summasining 20% idan oshgan (' + r.feeBad.slice(0, 5).join(', ') + '). Komissiya summasi va valyutasi to‘g‘ri kiritilganini tekshiring.', RED);
 }
 
 async function clientDoc(S, acc, kind, ref, cfg, stamp, owner) {

@@ -84,7 +84,7 @@ const srv = app.listen(0, async () => {
     r = await adm('POST', '/api/exchanges/test', { id: 'Mock' }); ok(r.s === 200, 'sinov birjasi ulanishi');
     /* API'siz birja (Jet.uz): qo'lda tasdiq -> Yakunlangan (qo'lda belgi bilan) */
     { const un = st.j.assets.filter(a => a.sym === 'UZNF')[0]; r = await adm('POST', '/api/signals', { aid: un.id, side: 'BUY', price: 6600 }); ok(r.s === 200, 'milliy aktiv signali');
-      st = await adm('GET', '/api/state'); const uo = st.j.orders.filter(o => o.sym === 'UZNF')[0]; ok(uo && uo.ex === 'Jet.uz' && uo.stage === 'Signal', 'Jet.uz birjasi ko‘rinadi');
+      st = await adm('GET', '/api/state'); const uo = st.j.orders.filter(o => o.sym === 'UZNF')[0]; ok(uo && uo.ex === 'Jett.uz' && uo.stage === 'Signal', 'Jett.uz birjasi ko‘rinadi');
       if (uo.pr.state === 'fill') { r = await adm('POST', '/api/orders/' + uo.id + '/send', { price: 6650 }); ok(r.s === 200, 'API siz birja qo‘lda tasdiqlandi: ' + JSON.stringify(r.j)); st = await adm('GET', '/api/state'); const u2 = st.j.orders.filter(o => o.id === uo.id)[0]; ok(u2.stage === 'Yakunlangan' && u2.fill.manual === true, 'qo‘lda tasdiq belgisi'); }
       else { r = await adm('POST', '/api/orders/' + uo.id + '/cancel', {}); ok(r.s === 200, 'kam hajmli signal bekor qilindi'); st = await adm('GET', '/api/state'); ok(st.j.orders.filter(o => o.id === uo.id)[0].stage === 'Bekor', 'bekor -> Bekor bosqichi'); } }
     /* avto rejim: API ulangan birjada order o'zi joylanadi */
@@ -580,7 +580,7 @@ const srv = app.listen(0, async () => {
       r = await adm('POST', '/api/acx/je', { date: Y + '-01-31', dt: '4010', kt: '9030', amt: 400000000, note: 'Test boshqaruv haqi' }); ok(r.s === 200, 'qo‘lda yozuv'); const jid = r.j.je.id;
       r = await adm('POST', '/api/acx/je', { date: Y + '-01-31', dt: '9999', kt: '9030', amt: 1, note: 'xato' }); ok(r.s === 400, 'noma’lum hisobvaraq rad');
       r = await adm('POST', '/api/acx/je', { date: Y + '-01-31', dt: '4010', kt: '9910', amt: 1, note: 'xato' }); ok(r.s === 400, '9910 qo‘lda ishlatilmaydi');
-      r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + T0); ok(r.s === 200, 'buxg. hisobot: ' + r.s);
+      r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + Y + '-12-31'); ok(r.s === 200, 'buxg. hisobot: ' + r.s);
       const R = r.j; ok(R.checks.every(c => c.ok), 'barcha nazoratlar o‘tdi: ' + JSON.stringify(R.checks.filter(c => !c.ok)));
       const bl = {}; R.balans.forEach(b => { if (b.code) bl[b.code] = b; }); ok(Math.abs(bl['400'].end - bl['780'].end) < 1 && bl['400'].end > 0, 'balans: aktiv = passiv (' + bl['400'].end + ')');
       ok(bl['410'].end === 3000000000, 'ustav kapitali balansda'); ok(R.charter.holders.length === 2, 'aksiyadorlar saqlandi');
@@ -592,9 +592,9 @@ const srv = app.listen(0, async () => {
       r = await adm('POST', '/api/acx/pay/' + pid + '/void', { reason: '' }); ok(r.s === 400, 'sababsiz bekor qilish rad');
       r = await adm('POST', '/api/acx/pay/' + pid + '/void', { reason: 'xato kiritilgan' }); ok(r.s === 200, 'to‘lov bekor qilindi');
       r = await adm('POST', '/api/acx/je/' + jid + '/void', { reason: 'sinov tugadi' }); ok(r.s === 200, 'yozuv bekor qilindi');
-      r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + T0); ok(r.j.checks.every(c => c.ok) && r.j.contracts[0].paid === 0, 'bekor qilingach ham nazorat o‘tadi');
+      r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + Y + '-12-31'); ok(r.j.checks.every(c => c.ok) && r.j.contracts[0].paid === 0, 'bekor qilingach ham nazorat o‘tadi');
       r = await adm('GET', '/api/acx/report?year=1999'); ok(r.s === 400, 'yil noto‘g‘ri');
-      const pf = await fetch(base + '/api/acx/pdf?year=' + Y + '&upto=' + T0 + '&kind=toliq', { headers: { cookie: adm.ck() } }); const pb = Buffer.from(await pf.arrayBuffer()); ok(pf.status === 200 && pb.slice(0, 4).toString() === '%PDF', 'buxg. PDF tayyor');
+      const pf = await fetch(base + '/api/acx/pdf?year=' + Y + '&upto=' + Y + '-12-31' + '&kind=toliq', { headers: { cookie: adm.ck() } }); const pb = Buffer.from(await pf.arrayBuffer()); ok(pf.status === 200 && pb.slice(0, 4).toString() === '%PDF', 'buxg. PDF tayyor');
       r = await adm('GET', '/api/acx/data'); ok(r.s === 200 && r.j.emps.length === 2 && r.j.pays.length === 1 && r.j.manual.length === 1, 'ma’lumotlar o‘chirilmagan');
       /* ---- Chorak yopish: xizmat haqi avtomatik undiriladi (2.13.0) ---- */
       { const Cc = require('../public/core.js'), Q = require('../src/quarters'), RP = require('../src/reports'), stt = (await adm('GET', '/api/state')).j, uz = stt.assets.filter(a => a.sym === 'UZS')[0].id, aq = (await cl4('GET', '/api/state')).j.accounts[0].id;
@@ -616,7 +616,7 @@ const srv = app.listen(0, async () => {
         ok(Math.abs((bal0 - bal1) - rowC.charged) < 0.01, 'hisob qoldig‘i haq miqdoriga kamaydi');
         const pq = st2.accounts.filter(a => a.id === aq)[0].prevQ; ok(typeof pq === 'number' && pq > 0 && pq <= 100000000, 'oldingi chorak balansi avtomatik: ' + pq);
         r = await adm('GET', '/api/acx/quarters'); ok(r.j.quarters.filter(x => x.key === pk)[0].closed === true && r.j.next !== pk, 'chorak yopilgan deb belgilandi');
-        r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + T0); const R2 = r.j; ok(R2.checks.every(c => c.ok), 'yopishdan keyin ham nazoratlar o‘tadi: ' + JSON.stringify(R2.checks.filter(c => !c.ok)));
+        r = await adm('GET', '/api/acx/report?year=' + Y + '&upto=' + Y + '-12-31'); const R2 = r.j; ok(R2.checks.every(c => c.ok), 'yopishdan keyin ham nazoratlar o‘tadi: ' + JSON.stringify(R2.checks.filter(c => !c.ok)));
         const mk2 = pper.to.slice(0, 7); ok(R2.revenueByMonth[mk2] && Math.abs(R2.revenueByMonth[mk2].mgmt - cr.rev.mgmt) < 0.01 && cr.rev.mgmt > 0, 'daromad faqat haqiqatda undirilgan haqdan');
         ok(R2.mgr.every(x => /^\d{4}-Q[1-4]$/.test(x.k)), 'Rahbar ulushi CHORAKLIK: ' + R2.mgr.map(x => x.k).join(','));
         const j2 = R2.journal.filter(e => e.doc === 'Tushum-' + mk2)[0]; ok(j2 && j2.d === pper.to, 'haq chorak oxiri kuni daromadga kirdi');
@@ -875,23 +875,49 @@ const srv = app.listen(0, async () => {
       r = await adm('GET', '/api/fx/hist'); ok(r.s === 200 && r.j.list.some(x => x.rate === 11000), 'kurs tarixi ro‘yxati'); r = await cl('GET', '/api/fx/hist'); ok(r.s === 403, 'mijoz kurs tarixini boshqara olmaydi');
       { const bf = await fxh.backfill(['2020-03-02', '2020-03-03', '2020-03-04'], async day => 10000 + +day.slice(-2)); ok(bf.got === 3 && fxh.at('2020-03-03').rate === 10003 && fxh.at('2020-03-03').exact, 'CBU arxividan kurs yuklash (soxta manba)');
         const bf2 = await fxh.backfill(['2020-03-03'], async () => { throw new Error('tarmoq'); }); ok(bf2.need === 0 && bf2.fail === 0, 'saqlangan kunni qayta yuklamaydi'); const bf3 = await fxh.backfill(['2019-01-01'], async () => { throw new Error('tarmoq'); }); ok(bf3.fail === 1 && bf3.got === 0, 'tarmoq xatosi jim o‘tadi'); }
-      /* komissiya: so'mda kiritilgan summa USD deb yozilgan va hisobdan ushlanmagan bitim hisobotni buzmasligi kerak */
+      /* komissiya: yozuvdagi summa avvalgidek hisobga olinadi; savdo summasidan juda katta bo'lsa eslatma chiqadi */
       r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZS, type: 'DEPOZIT', amount: 10000000, price: 1, t: t1 }); ok(r.s === 200, 'depozit');
       r = await adm('POST', '/api/tx', { acc: hid, aid: H.USDT, type: 'DEPOZIT', amount: 100, price: 1, t: t2 }); ok(r.s === 200, 'dollar depoziti: ' + JSON.stringify(r.j));
       r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZNF, type: 'BUY', amount: 100, price: 6600, t: t2, fee: 30000, feeAsset: 'USD', cash: false }); ok(r.s === 200, 'noto‘g‘ri valyutali komissiyali xarid: ' + JSON.stringify(r.j));
       let S9 = SV.loadS(); const acc9 = S9.accounts.filter(a => a.id === hid)[0], cfg9 = rep.conf(SV.settings()), per9 = { from: dayS(d(45)), to: dayS(d(1)), label: 'sinov' }, meta9 = {};
       const R9 = rep.accountPeriod(S9, acc9, per9, cfg9, meta9);
-      ok(R9.brokerage < 1000, 'komissiya portfelga ta’sir qilmagan bo‘lsa 0: ' + R9.brokerage); ok(R9.feeDecl > 1e6 && R9.feeWarn && R9.feeBad.length === 1, 'shubhali komissiya aniqlandi: ' + R9.feeDecl + ' ' + R9.feeBad);
+      ok(R9.brokerage > 1e6 && R9.feeBad.length === 1, 'yozilgan komissiya avvalgidek hisobga olinadi, shubhali bitim eslatiladi: ' + R9.brokerage + ' ' + R9.feeBad);
       ok(meta9.fxD && meta9.fxD.size >= 1, 'dollardagi aktiv bor, kurs tarixi yo‘q sana belgilandi: ' + (meta9.fxD && [...meta9.fxD])); ok(!meta9.estA || !meta9.estA.BTC, 'hisobda bo‘lmagan aktiv (BTC) uchun “narx topilmadi” hisoblanmaydi');
       ok(Math.abs(R9.unreal + R9.realized + R9.income - R9.brokerage - R9.gain) < 1, 'ko‘prik tengligi: ' + (R9.unreal + R9.realized + R9.income - R9.brokerage - R9.gain));
-      ok(Math.abs(R9.unreal) < 0.2 * 10000000, 'qayta baholash o‘ndan bir qismidan oshmaydi: ' + R9.unreal);
+
       /* to'g'ri komissiya: portfel qiymati komissiya kadar kamayadi */
       r = await adm('POST', '/api/tx', { acc: hid, aid: H.UZNF, type: 'BUY', amount: 1000, price: 6600, t: d(20), fee: 65.34, feeAsset: 'UZS' }); ok(r.s === 200, 'to‘g‘ri komissiyali xarid');
             /* PDF: tarkib jadvali va Modified Dietz bloki */
-      { const S8 = SV.loadS(), stg = SV.settings(), ref = dayS(d(1)).slice(0, 4), rc = await rep.generate(S8, stg, 'yillik', ref, hid, { force: true }); ok(rc && rc.file, 'hisobot tayyorlandi (tarkib jadvali bilan)');
+      { const S8 = SV.loadS(), stg = SV.settings(), ref = dayS(t1).slice(0, 4), rc = await rep.generate(S8, stg, 'yillik', ref, hid, { force: true }); ok(rc && rc.file, 'hisobot tayyorlandi (tarkib jadvali bilan)');
         const txt = rc ? require('child_process').spawnSync('pdftotext', ['-layout', rep.fileOf(rc), '-']).stdout.toString() : ''; if (process.env.DUMP_PDF && rc) fs.copyFileSync(rep.fileOf(rc), process.env.DUMP_PDF);
-        if (txt) { ok(/Portfel tarkibi \(davr oxiriga\)/.test(txt) && /Guruh\s+ulushi/.test(txt) && /Milliy aksiya/.test(txt) && /Faol/.test(txt), 'PDF: guruh va aktiv ulushlari, holat ustuni'); ok(/Diqqat: .*komissiya/.test(txt.replace(/\s+/g, ' ')), 'PDF: shubhali komissiya haqida ogohlantirish'); } }
-      S9 = SV.loadS(); const R10 = rep.accountPeriod(S9, S9.accounts.filter(a => a.id === hid)[0], per9, cfg9, {}); ok(Math.abs(R10.brokerage - 65.34) < 0.5, 'haqiqiy komissiya: ' + R10.brokerage);
+        if (txt) { ok(/Portfel tarkibi \(davr oxiriga\)/.test(txt) && /Guruh\s+ulushi/.test(txt) && /Milliy aksiya/.test(txt) && /Faol/.test(txt), 'PDF: guruh va aktiv ulushlari, holat ustuni'); ok(/Eslatma: .*komissiya/.test(txt.replace(/\s+/g, ' ')), 'PDF: shubhali komissiya haqida ogohlantirish'); } }
+      S9 = SV.loadS(); const R10 = rep.accountPeriod(S9, S9.accounts.filter(a => a.id === hid)[0], per9, cfg9, {}); ok(Math.abs(R10.brokerage - R9.brokerage - 65.34) < 0.5, 'qo‘shilgan komissiya hisobga olindi: ' + (R10.brokerage - R9.brokerage));
+    }
+    /* ---------- 2.27.0: Jett.uz nomi, yagona kiritish ---------- */
+    {
+      const Core = require('../public/core.js'), SV = require('../server.js'), dbm = require('../src/db.js');
+      ok(Core.normVenue('Jet.uz') === 'Jett.uz' && Core.normVenue('jett.UZ') === 'Jett.uz' && Core.normVenue(' JETT ') === 'Jett.uz' && Core.normVenue('binance') === 'Binance', 'joy nomi bitta ko‘rinishga keltiriladi');
+      ok(Core.normEx('bank->jet.uz') === 'Bank → Jett.uz', 'o‘tkazma joylari to‘g‘rilanadi');
+      ok(Core.feeCfg({ fees: { 'Jet.uz': { rate: 0.5, cur: 'USD' } } }, 'Jett.uz').rate === 0.5 && Core.feeCfg({}, 'jet.uz').cur === 'UZS' && Core.feeCfg({}, 'Jett.uz').rate === 0.99, 'Jett.uz komissiyasi: har doim so‘mda');
+      const sx = SV.loadS(), uzx = sx.assets.filter(a => a.sym === 'UZNF')[0];
+      ok(Core.feeCur(sx, uzx, 'BUY', 'Jett.uz') === 'UZS' && Core.feeCur(sx, uzx, 'SELL', 'Jett.uz') === 'UZS', 'Jett.uz: xarid ham, sotish ham so‘mda');
+      const btx = sx.assets.filter(a => a.sym === 'BTC')[0]; ok(Core.feeCur(sx, btx, 'BUY', 'Binance') === 'BTC' && Core.feeCur(sx, btx, 'SELL', 'Binance') === 'USDT', 'Binance: xaridda aktivda, sotishda USDT');
+      /* eski yozuv: «Jet.uz» -> migratsiya */
+      const oldT = sx.tx.filter(t => t.ex && /jet/i.test(t.ex))[0] || sx.tx[0]; const cp = Object.assign({}, oldT, { id: 'Tmig1', ex: 'Jet.uz', toEx: 'Jet.uz' }); dbm.put('tx', cp, true); SV.migrateVenues(); const after = dbm.get('tx', 'Tmig1'); ok(after.ex === 'Jett.uz' && after.toEx === 'Jett.uz', 'eski «Jet.uz» yozuvlari «Jett.uz» ga o‘tkazildi'); dbm.db.prepare('DELETE FROM docs WHERE id=?').run('Tmig1');
+      /* yagona kiritish */
+      let hid7 = null;
+      const Sx = SV.loadS(), hacc = Sx.accounts.filter(a => Core.view(Sx, a).items.some(i => i.x.sym === 'USDT' && i.qty >= 100))[0]; ok(!!hacc, 'yagona kiritish uchun hisob topildi'); hid7 = hacc && hacc.id;
+      const t7 = Date.now() - 5 * 864e5, row = { n: 1, id: 'E-1', sym: 'UZNF', stable: 'UZS', t: t7, side: 'BUY', ot: 'limit', price: 6600, amount: 10, total: 66000, ex: 'jet.uz', note: 'sinov izoh' };
+      r = await adm('POST', '/api/import/preview', { rows: [row], accs: [hid7], src: 'manual' }); ok(r.s === 200 && r.j.rows[0].status === 'ok' && r.j.rows[0].autoFee && Math.abs(r.j.rows[0].fee - 653.4) < 0.01 && r.j.rows[0].feeSym === 'UZS', 'bo‘sh komissiya avtomatik: Jett.uz 0.99% so‘mda: ' + JSON.stringify(r.j.rows[0]));
+      r = await adm('POST', '/api/import/run', { rows: [row], accs: [hid7], src: 'manual' }); ok(r.s === 200 && r.j.ok === 1, 'yagona kiritish: xarid yozildi: ' + JSON.stringify(r.j.rows[0]));
+      const wr = SV.loadS().tx.filter(t => t.xid === 'E-1')[0]; ok(wr && wr.ex === 'Jett.uz' && wr.otype === 'limit' && wr.note === 'sinov izoh' && wr.chan === 'Kiritish' && wr.feeAsset === 'UZS' && Math.abs(wr.fee - 653.4) < 0.01, 'yozuv: birja, order turi, izoh, ID saqlandi: ' + JSON.stringify(wr));
+      r = await adm('POST', '/api/import/preview', { rows: [row], accs: [hid7], src: 'manual' }); ok(r.j.rows[0].status === 'dup', 'bir xil ID ikkinchi marta kiritilmaydi');
+      const mv = { n: 1, id: 'M-1', sym: 'USDT', t: t7 + 1000, side: 'MOVE', amount: 40, from: 'Bitget', to: 'binance', fee: 0.5, feeSym: 'USDT', note: 'Bank→Binance sinovi' };
+      r = await adm('POST', '/api/import/run', { rows: [mv], accs: [hid7], src: 'manual' }); ok(r.s === 200 && r.j.ok === 1, 'yagona kiritish: o‘tkazma yozildi: ' + JSON.stringify(r.j.rows[0]));
+      const mt = SV.loadS().tx.filter(t => t.xid === 'M-1')[0]; ok(mt && mt.type === 'MOVE' && mt.ex === 'Bitget' && mt.toEx === 'Binance' && mt.note === 'Bank→Binance sinovi', 'o‘tkazma: ikki joy va izoh saqlandi: ' + JSON.stringify(mt));
+      r = await adm('POST', '/api/import/preview', { rows: [Object.assign({}, mv, { id: 'M-2', to: '' })], accs: [hid7], src: 'manual' }); ok(r.j.rows[0].status === 'error', 'o‘tkazmada ikkinchi joy bo‘lmasa xato');
+      const bt = { n: 1, id: 'E-2', sym: 'BTC', stable: 'USDT', t: t7 + 2000, side: 'BUY', ot: 'market', price: 100, amount: 0.1, ex: 'Binance' };
+      r = await adm('POST', '/api/import/preview', { rows: [bt], accs: [hid7], src: 'manual' }); ok(r.j.rows[0].status === 'ok' && r.j.rows[0].feeSym === 'BTC' && Math.abs(r.j.rows[0].fee - 0.0001) < 1e-9, 'Binance xaridida komissiya aktivning o‘zida: ' + JSON.stringify(r.j.rows[0]));
     }
   } catch (e) { fail++; console.log('ISTISNO', e); }
   console.log('Natija: ' + pass + ' o‘tdi, ' + fail + ' xato'); srv.close(); process.exit(fail ? 1 : 0);

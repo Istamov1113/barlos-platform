@@ -438,7 +438,7 @@ app.post('/api/assets', A, wrap((req, res) => {
   const tg = b.target === '' || b.target == null ? 0 : +b.target; if (!(tg >= 0 && tg <= 100)) throw bad('Normal ulush 0–100 oralig‘ida bo‘lsin.');
   const a = Object.assign({}, cur || { archived: false, created: now() }, {
     sym, name: String(b.name || sym).trim().slice(0, 120), group: b.group, curr: b.curr, price, rate: b.rate === '' || b.rate == null ? null : +b.rate,
-    target: tg, venue: b.venue ? String(b.venue).slice(0, 30) : '', quote: b.quote && db.get('assets', String(b.quote)) ? String(b.quote) : '', tv: b.tv ? String(b.tv).toUpperCase().trim() : '',
+    target: tg, venue: b.venue ? Core.normVenue(String(b.venue).slice(0, 30)) : '', quote: b.quote && db.get('assets', String(b.quote)) ? String(b.quote) : '', tv: b.tv ? String(b.tv).toUpperCase().trim() : '',
     src: b.src && b.src.type && b.src.ref ? { type: String(b.src.type), ref: String(b.src.ref).trim() } : null, priceT: price != null ? (cur && cur.price === price ? cur.priceT : now()) : null
   });
   if (!cur) { let id = slug(sym), n = 1; while (db.get('assets', id)) id = slug(sym) + '-' + (++n); a.id = id; }
@@ -476,14 +476,14 @@ app.post('/api/accounts/:id', A, wrap((req, res) => {
 function writeTx(S, input, by, chan, blk, opts) {
   const x = S.assets.filter(a => a.id === input.aid)[0];
   if (!x) throw bad('Aktiv topilmadi.');
-  const r = { acc: input.acc, aid: input.aid, type: input.type, t: +input.t || now(), price: input.price, amount: input.amount, fee: input.fee, feeAsset: input.feeAsset, cash: input.cash === false ? false : undefined, to: input.to, toAmount: input.toAmount, xfee: input.type === 'TRANSFER' && +input.xfee > 0 ? +input.xfee : undefined, settle: input.settle || undefined, pay: input.pay || undefined, toEx: input.type === 'MOVE' ? String(input.toEx || '').trim().slice(0, 40) : undefined, ex: input.type === 'MOVE' ? String(input.ex || '').trim().slice(0, 40) : undefined };
+  const r = { acc: input.acc, aid: input.aid, type: input.type, t: +input.t || now(), price: input.price, amount: input.amount, fee: input.fee, feeAsset: input.feeAsset, cash: input.cash === false ? false : undefined, to: input.to, toAmount: input.toAmount, xfee: input.type === 'TRANSFER' && +input.xfee > 0 ? +input.xfee : undefined, settle: input.settle || undefined, pay: input.pay || undefined, toEx: input.type === 'MOVE' ? Core.normVenue(String(input.toEx || '').trim().slice(0, 40)) : undefined, ex: input.type === 'MOVE' ? Core.normVenue(String(input.ex || '').trim().slice(0, 40)) : undefined, otype: input.otype === 'limit' || input.otype === 'market' ? input.otype : undefined };
   const chk = Core.checkTx(S, r, opts); if (!chk.ok) throw bad(chk.error);
-  const isTrade = r.type === 'BUY' || r.type === 'SELL', venue = input.ex || Core.venueOf(x);
+  const isTrade = r.type === 'BUY' || r.type === 'SELL', venue = Core.normVenue(Core.exParts(input.ex).from) || Core.venueOf(x);
   if ((input.fee === undefined || input.fee === '' || input.fee == null) && isTrade && input.autoFee !== false) { const f = Core.feeOf(x, r.type, r.price, r.amount, S, venue); r.fee = f.fee; r.feeAsset = f.feeAsset; }
-  else if (isTrade && +r.fee > 0 && !r.feeAsset) r.feeAsset = Core.feeCur(S, x, r.type, venue);   /* qo'lda komissiya, valyuta aytilmagan — birjaning odatiy valyutasi (Jet.uz: so'm) */
+  else if (isTrade && +r.fee > 0 && !r.feeAsset) r.feeAsset = Core.feeCur(S, x, r.type, venue);   /* qo'lda komissiya, valyuta aytilmagan — birjaning odatiy valyutasi (Jett.uz: so'm) */
   if (r.feeAsset) { const fq = String(r.feeAsset).trim().slice(0, 12), fm = S.assets.filter(a => a.sym.toLowerCase() === fq.toLowerCase())[0]; r.feeAsset = fm ? fm.sym : fq.toUpperCase(); }   /* SPYon kabi aralash harfli belgilar o'zgarmasin */
-  const rec = Object.assign({}, r, { id: 'T' + (10000 + db.seq('tx')), blk: blk || ('B' + (10000 + db.seq('blk'))), ex: r.ex || String(input.ex || '').trim().slice(0, 60) || Core.venueOf(x), xid: input.xid ? String(input.xid).slice(0, 40) : undefined, chan, by, status: 'Bajarildi', note: String(input.note || '').slice(0, 300), created: now(), bk: input.bk ? String(input.bk).slice(0, 120) : undefined });
-  ['bk', 'cash', 'to', 'toAmount', 'settle', 'xfee', 'pay', 'toEx', 'xid'].forEach(k => { if (rec[k] === undefined) delete rec[k]; });
+  const rec = Object.assign({}, r, { id: 'T' + (10000 + db.seq('tx')), blk: blk || ('B' + (10000 + db.seq('blk'))), ex: r.ex || Core.normEx(String(input.ex || '').trim().slice(0, 60)) || Core.venueOf(x), xid: input.xid ? String(input.xid).slice(0, 40) : undefined, chan, by, status: 'Bajarildi', note: String(input.note || '').slice(0, 300), created: now(), bk: input.bk ? String(input.bk).slice(0, 120) : undefined });
+  ['bk', 'cash', 'to', 'toAmount', 'settle', 'xfee', 'pay', 'toEx', 'xid', 'otype'].forEach(k => { if (rec[k] === undefined) delete rec[k]; });
   db.put('tx', rec); S.tx.push(rec); return rec;
 }
 app.post('/api/tx', AO, wrap((req, res) => {
@@ -659,19 +659,23 @@ function impPlanRow(S, r, accs, seen) {
   const am = Core.assetMap(S), act = S.assets.filter(a => !a.archived), find = q => act.filter(a => a.sym.toLowerCase() === String(q || '').trim().toLowerCase())[0];
   const out = { n: r.n, id: r.id, sym: r.sym, side: r.side, ex: r.ex, status: 'error', msg: '', warn: [] };
   const x = find(r.sym); if (!x) { out.msg = 'Aktiv topilmadi: «' + r.sym + '». Avval Aktivlar bo‘limida shu belgi bilan aktiv qo‘shing.'; return out; }
-  if (!r.side) { out.msg = 'buy/sell ustunida noma’lum qiymat: «' + (r.sideRaw || '') + '» (BUY, SELL, DEPOZIT yoki WITHDRAW bo‘lishi kerak).'; return out; }
+  if (!r.side) { out.msg = 'buy/sell ustunida noma’lum qiymat: «' + (r.sideRaw || '') + '» (BUY, SELL, DEPOZIT, WITHDRAW yoki O‘TKAZMA bo‘lishi kerak).'; return out; }
   if (!(r.t > 0)) { out.msg = 'Sana noto‘g‘ri: «' + (r.tRaw || '') + '» (13.12.2026 09:51:53 ko‘rinishida yozing).'; return out; }
   if (!(r.amount > 0)) { out.msg = 'Amount (miqdor) musbat son bo‘lsin.'; return out; }
-  const ex = String(r.ex || '').trim().slice(0, 40) || Core.venueOf(x); out.ex = ex; out.asset = x.sym;
+  const isMove = r.side === 'MOVE', mvFrom = Core.normVenue(String(r.from || r.ex || '').trim().slice(0, 40)), mvTo = Core.normVenue(String(r.to || '').trim().slice(0, 40));
+  if (isMove && (!mvFrom || !mvTo)) { out.msg = 'O‘tkazma uchun qayerdan va qayerga joylarini kiriting (masalan: Bank → Binance).'; return out; }
+  const ex = isMove ? mvFrom : (Core.normVenue(String(r.ex || '').trim().slice(0, 40)) || Core.venueOf(x)); out.ex = isMove ? mvFrom + ' → ' + mvTo : ex; out.asset = x.sym;
+  const nt = base => r.note ? String(r.note).slice(0, 200) : (r.src === 'manual' ? '' : base), otp = /^(limit|market)$/.test(r.ot) ? r.ot : undefined;
   const key = ex.toLowerCase() + '|' + String(r.id || '').trim().toLowerCase();
   if (r.id) {
     if (S.tx.some(t => t.xid && String(t.xid).toLowerCase() === String(r.id).toLowerCase() && String(t.ex || '').toLowerCase().split(/\s*(?:→|->)\s*/)[0] === ex.toLowerCase())) { out.status = 'dup'; out.msg = 'Bu ID (' + r.id + ', ' + ex + ') allaqachon kiritilgan — o‘tkazib yuboriladi.'; return out; }
     if (seen[key]) { out.status = 'dup'; out.msg = 'Faylda ID takrorlangan (' + r.id + ') — o‘tkazib yuboriladi.'; return out; }
     seen[key] = 1;
   }
-  const fee = isNaN(r.fee) ? 0 : r.fee; if (fee < 0) { out.msg = 'Komissiya manfiy bo‘lmasin.'; return out; }
-  const feeSym = fee > 0 ? (r.feeSym || x.sym) : '';
+  let fee = isNaN(r.fee) ? 0 : r.fee; if (fee < 0) { out.msg = 'Komissiya manfiy bo‘lmasin.'; return out; }
+  let feeSym = fee > 0 ? (r.feeSym || x.sym) : '';
   const cashRow = x.group === 'naqd' && (r.side === 'BUY' || r.side === 'SELL');
+  if (isMove) { if (!(r.amount > 0)) { out.msg = 'Miqdor musbat bo‘lsin.'; return out; } }
   let st = null;
   if (r.side === 'BUY' || r.side === 'SELL') {
     st = find(r.stable); if (!st) { out.msg = 'Stable (hisob-kitob puli) topilmadi: «' + r.stable + '».'; return out; }
@@ -692,28 +696,35 @@ function impPlanRow(S, r, accs, seen) {
   else { ws = weights(x.id); label = x.sym + ' qoldig‘iga qarab'; }
   const dc = a => a.group === 'naqd' && a.curr === 'UZS' ? 2 : 8;
   const ops = [];   /* har bir hisob uchun tx kiritish ma'lumoti */
-  if (cashRow) {
+  if (isMove) {
+    try {
+      const pl = movePlan(S, { from: mvFrom, to: mvTo, total: r.amount, fee: fee > 0 ? fee : undefined, feeAsset: fee > 0 ? feeSym : undefined, note: nt('') }, x, accs, r.t, dc(x), impRd);
+      pl.rows.forEach(row => ops.push({ acc: row.acc, input: Object.assign(pl.input(row), { xid: r.id }) }));
+      out.what = 'O‘tkazma ' + r.amount + ' ' + x.sym + ': ' + mvFrom + ' → ' + mvTo + (fee > 0 ? ' (komissiya ' + fee + ' ' + (feeSym || x.sym) + ')' : ''); out.by = x.sym + ' qoldig‘iga qarab (' + mvFrom + ' da)';
+    } catch (e) { out.msg = e.message; return out; }
+  } else if (cashRow) {
     const from = r.side === 'BUY' ? st : x, to = r.side === 'BUY' ? x : st, F = r.side === 'BUY' ? total : r.amount, Tt = r.side === 'BUY' ? r.amount : total;
     let xf = 0, toNet = Tt; if (fee > 0) { if (feeSym === from.sym) xf = fee; else if (feeSym === to.sym) toNet = Tt - fee; else { out.msg = 'Komissiya aktivi (' + feeSym + ') bu almashtirishga mos emas (' + from.sym + ' yoki ' + to.sym + ' bo‘lsin).'; return out; } }
     if (!(toNet > 0)) { out.msg = 'Komissiya summadan oshib ketdi.'; return out; }
     const fa = impAlloc(F, ws, dc(from)), ta = fa && impAlloc(toNet, ws, 8), xa = fa && impAlloc(xf, ws, dc(from)), ga = fa && impAlloc(fee, ws, 8); if (!fa) { out.msg = 'Taqsimlash uchun hisoblarda ' + from.sym + ' qoldig‘i yo‘q.'; return out; }
-    accs.forEach((a, i) => { if (fa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: from.id, type: 'TRANSFER', t: r.t, price: from.price || 1, amount: fa[i], to: to.id, toAmount: ta[i], xfee: xa[i] || undefined, fee: ga[i] || undefined, feeAsset: fee > 0 ? feeSym : undefined, ex: ex, xid: r.id, note: 'Excel: ' + (r.side === 'BUY' ? 'almashtirish' : 'almashtirish (sotish)') + (r.ot ? ' · ' + r.ot : '') } }); });
+    accs.forEach((a, i) => { if (fa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: from.id, type: 'TRANSFER', t: r.t, price: from.price || 1, amount: fa[i], to: to.id, toAmount: ta[i], xfee: xa[i] || undefined, fee: ga[i] || undefined, feeAsset: fee > 0 ? feeSym : undefined, ex: ex, xid: r.id, otype: otp, note: nt('Excel: ' + (r.side === 'BUY' ? 'almashtirish' : 'almashtirish (sotish)') + (r.ot ? ' · ' + r.ot : '')) } }); });
     out.what = from.sym + ' → ' + to.sym + ': ' + F + ' ' + from.sym + ' = ' + +toNet.toFixed(8) + ' ' + to.sym;
   } else if (r.side === 'DEPOZIT' || r.side === 'WITHDRAW') {
     const aa = impAlloc(r.amount, ws, dc(x)), ga = aa && impAlloc(fee, ws, 8); if (!aa) { out.msg = 'Taqsimlash uchun hisoblarda qoldiq yo‘q.'; return out; }
-    accs.forEach((a, i) => { if (aa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: x.id, type: r.side, t: r.t, price: x.group === 'naqd' ? 1 : (r.price > 0 ? r.price : x.price), amount: aa[i], fee: ga[i] || undefined, feeAsset: fee > 0 ? feeSym : undefined, ex: ex, xid: r.id, note: 'Excel' } }); });
+    accs.forEach((a, i) => { if (aa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: x.id, type: r.side, t: r.t, price: x.group === 'naqd' ? 1 : (r.price > 0 ? r.price : x.price), amount: aa[i], fee: ga[i] || undefined, feeAsset: fee > 0 ? feeSym : undefined, ex: ex, xid: r.id, note: nt('Excel') } }); });
     out.what = (r.side === 'DEPOZIT' ? 'Kirim ' : 'Chiqim ') + r.amount + ' ' + x.sym + (fee > 0 ? ' (komissiya ' + fee + ' ' + feeSym + ')' : '');
   } else {
     /* narx hisob-kitob valyutasida; aktiv valyutasiga o'giriladi */
     const px = r.price * (Core.fxOf(S, st.curr) || 1) / (Core.fxOf(S, x.curr) || 1) * (st.price || 1);
+    if (isNaN(r.fee) && r.autoFee) { const af = Core.feeOf(x, r.side, px, r.amount, S, ex); if (af.fee > 0) { fee = af.fee; feeSym = af.feeAsset; out.autoFee = true; } }   /* qo'lda kiritishda bo'sh komissiya — birjaning odatiy stavkasi va valyutasi */
     const aa = impAlloc(r.amount, ws, 8), ga = aa && impAlloc(fee, ws, feeSym === 'UZS' ? 2 : 8); if (!aa) { out.msg = 'Taqsimlash uchun hisoblarda ' + (r.side === 'BUY' ? st.sym : x.sym) + ' qoldig‘i yo‘q.'; return out; }
-    accs.forEach((a, i) => { if (aa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: x.id, type: r.side, t: r.t, price: +px.toPrecision(12), amount: aa[i], fee: ga[i] || 0, feeAsset: fee > 0 ? feeSym : undefined, settle: st.id, ex: ex, xid: r.id, note: 'Excel' + (r.ot ? ' · ' + r.ot : '') } }); });
+    accs.forEach((a, i) => { if (aa[i] > 0) ops.push({ acc: a, input: { acc: a.id, aid: x.id, type: r.side, t: r.t, price: +px.toPrecision(12), amount: aa[i], fee: ga[i] || 0, feeAsset: fee > 0 ? feeSym : undefined, settle: st.id, ex: ex, xid: r.id, otype: otp, note: nt('Excel' + (r.ot ? ' · ' + r.ot : '')) } }); });
     out.what = (r.side === 'BUY' ? 'Xarid ' : 'Sotish ') + r.amount + ' ' + x.sym + ' @ ' + r.price + ' ' + st.sym;
   }
   if (!ops.length) { out.msg = 'Miqdor hisoblarga bo‘linmadi.'; return out; }
   /* oldindan tekshiruv: bitta hisobda xato bo'lsa, butun qator yozilmaydi */
   for (const o of ops) { const c = Core.checkTx(S, Object.assign({}, o.input)); if (!c.ok) { out.msg = o.acc.owner + ': ' + c.error; return out; } }
-  out.status = 'ok'; out.n_acc = ops.length; out.by = label; out.ops = ops; return out;
+  out.fee = fee; out.feeSym = feeSym; out.status = 'ok'; out.n_acc = ops.length; out.by = out.by || label; out.ops = ops; return out;
 }
 function impRun(b, who, commit) {
   const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : []; if (!rows.length) throw bad('Fayldan qator topilmadi.');
@@ -721,12 +732,12 @@ function impRun(b, who, commit) {
   try {
     db.tx(() => {
       const S = loadS(), accs = S.accounts.filter(a => !a.archived && ids.indexOf(a.id) >= 0); if (!accs.length) throw bad('Hisoblarni tanlang.');
-      const seen = {}, list = rows.map((r, i) => Object.assign({}, r, { _i: i, t: +r.t })).sort((p, q) => (p.t - q.t) || (p._i - q._i));
+      const seen = {}, list = rows.map((r, i) => Object.assign({}, r, { _i: i, t: +r.t, src: b.src === 'manual' ? 'manual' : undefined, autoFee: b.src === 'manual' })).sort((p, q) => (p.t - q.t) || (p._i - q._i));
       list.forEach(r => {
         const o = impPlanRow(S, r, accs, seen);
         if (o.status === 'ok') {
           const blk = 'B' + (10000 + db.seq('blk'));
-          try { o.ops.forEach(p => writeTx(S, p.input, who, 'Excel', blk)); o.blk = blk; o.imported = true; }
+          try { o.ops.forEach(p => writeTx(S, p.input, who, b.src === 'manual' ? 'Kiritish' : 'Excel', blk)); o.blk = blk; o.imported = true; }
           catch (e) { o.status = 'error'; o.msg = e.message; }
         }
         delete o.ops; res.push(o);
@@ -904,7 +915,7 @@ function pairFor(x, ex) {
   throw bad(ex + ' uchun ' + x.sym + ' juftligi aniqlanmadi. Aktiv manbasini (Bitget) belgilang yoki birjani o‘zgartiring.');
 }
 const sending = new Set();
-/* API'si yo'q birja (Jet.uz, Bank): admin qo'lda bajarilgan narxni kiritadi -> darhol Yakunlangan (API bilan tekshirib bo'lmaydi) */
+/* API'si yo'q birja (Jett.uz, Bank): admin qo'lda bajarilgan narxni kiritadi -> darhol Yakunlangan (API bilan tekshirib bo'lmaydi) */
 function doSend(o, by, auto, fillPrice) {
   return db.tx(() => {
     const S = loadS(), x = S.assets.filter(a => a.id === o.aid)[0], price = fillPrice > 0 ? fillPrice : o.price;
@@ -1007,7 +1018,7 @@ app.post('/api/orders/:id/edit', A, wrap((req, res) => {
   const o = db.get('orders', req.params.id); if (!o) throw bad('Order topilmadi.', 404);
   if (Core.stageOf(o) !== 'Signal' || sending.has(o.id)) throw bad('Faqat Signal bosqichidagi orderni o‘zgartirish mumkin.');
   const b = req.body || {}, S = loadS(), x = S.assets.filter(a => a.id === o.aid)[0]; if (!x) throw bad('Aktiv topilmadi.');
-  if (b.ex !== undefined) { if (Core.exchOpts(x).indexOf(b.ex) < 0 && !(b.ex === 'Mock' && exchanges.get('Mock'))) throw bad('Bu aktiv uchun birja noto‘g‘ri: ' + b.ex); o.ex = b.ex; }
+  if (b.ex !== undefined) { b.ex = Core.normVenue(b.ex); if (Core.exchOpts(x).indexOf(b.ex) < 0 && !(b.ex === 'Mock' && exchanges.get('Mock'))) throw bad('Bu aktiv uchun birja noto‘g‘ri: ' + b.ex); o.ex = b.ex; }
   if (b.price !== undefined && b.price !== '') { const v = +b.price; if (!(v > 0)) throw bad('Narx musbat bo‘lsin.'); o.price = v; }
   if (b.ot !== undefined) { if (['LIMIT', 'MARKET'].indexOf(b.ot) < 0) throw bad('Order turi noto‘g‘ri.'); o.ot = b.ot; }
   if (b.qty !== undefined) { const v = +b.qty; if (b.qty === '' || v === 0) delete o.ordOv; else if (!(v > 0)) throw bad('Hajm musbat bo‘lsin.'); else o.ordOv = v; }
@@ -1095,7 +1106,7 @@ app.post('/api/settings', A, wrap((req, res) => {
     s.pay = b.pay.slice(0, 10).map((p, i) => ({ id: str(p.id, 24) || ('P' + (i + 1) + crypto.randomBytes(2).toString('hex')), name: str(p.name, 60), holder: str(p.holder, 80), number: str(p.number, 60), url: /^https?:\/\//i.test(p.url || '') ? str(p.url, 400) : '', note: str(p.note, 300) })).filter(p => p.name);
   }
   if (b.fees !== undefined) {
-    const o = {}; ['Jet.uz', 'Bitget', 'Binance', 'IBKR'].forEach(v => { const c = (b.fees || {})[v]; if (!c) return; const rate = +c.rate; if (!(rate >= 0 && rate <= 10)) throw bad(v + ' komissiya stavkasi 0–10% oralig‘ida bo‘lsin.'); if (Core.FEE_CUR.indexOf(c.cur) < 0) throw bad(v + ': komissiya valyutasi noto‘g‘ri.'); o[v] = { rate, cur: c.cur }; });
+    const o = {}; ['Jett.uz', 'Bitget', 'Binance', 'IBKR'].forEach(v => { const c = (b.fees || {})[v] || (v === 'Jett.uz' ? (b.fees || {})['Jet.uz'] : undefined); if (!c) return; const rate = +c.rate; if (!(rate >= 0 && rate <= 10)) throw bad(v + ' komissiya stavkasi 0–10% oralig‘ida bo‘lsin.'); if (Core.FEE_CUR.indexOf(c.cur) < 0) throw bad(v + ': komissiya valyutasi noto‘g‘ri.'); o[v] = { rate, cur: c.cur }; });
     s.fees = o;
   }
   if (b.uzseHist !== undefined) s.uzseHist = /^https?:\/\//i.test(b.uzseHist || '') ? String(b.uzseHist).trim().slice(0, 600) : '';
@@ -1529,6 +1540,23 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Topilmadi.' }));
 
 /* ---------------- Ishga tushirish ---------------- */
 /* Eski ma'lumotdagi noto'g'ri yilni (0026) tuzatish: omonat boshlanish sanasi va obligatsiya sanalari */
+/* 2.27.0: joy nomi bitta ko'rinishda — «Jet.uz», «jett.uz» → «Jett.uz» (tranzaksiya, order, aktiv, komissiya sozlamasi); Signal bosqichidagi orderlar komissiyasi qayta hisoblanadi */
+function migrateVenues() {
+  let n = 0; const st = settings();
+  db.all('tx').forEach(t => { const a = Core.normEx(t.ex), b = Core.normVenue(t.toEx); if ((t.ex && a !== t.ex) || (t.toEx && b !== t.toEx)) { if (t.ex) t.ex = a; if (t.toEx) t.toEx = b; db.put('tx', t, true); n++; } });
+  db.all('assets').forEach(x => { if (x.venue && Core.normVenue(x.venue) !== x.venue) { x.venue = Core.normVenue(x.venue); db.put('assets', x, true); n++; } });
+  db.all('orders').forEach(o => { if (o.ex && Core.normVenue(o.ex) !== o.ex) { o.ex = Core.normVenue(o.ex); db.put('orders', o, true); n++; } });
+  let ch = false;
+  if (st.fees) { Object.keys(st.fees).forEach(k => { const nk = Core.normVenue(k); if (nk !== k) { if (!st.fees[nk]) st.fees[nk] = st.fees[k]; delete st.fees[k]; ch = true; } }); }
+  if (Array.isArray(st.venues)) { const v2 = [...new Set(st.venues.map(Core.normVenue))]; if (v2.join('|') !== st.venues.join('|')) { st.venues = v2; ch = true; } }
+  if (!st.v270) {
+    st.v270 = true; ch = true;
+    const S = loadS();
+    db.all('orders').filter(o => Core.stageOf(o) === 'Signal').forEach(o => { try { const x = S.assets.filter(a => a.id === o.aid)[0]; if (!x) return; o.pr = Core.snap(Core.poolRun(S, x, o.side, o.price, undefined, o.ordOv)); db.put('orders', o, true); n++; } catch (e) { /* eski signal o'zgarishsiz qoladi */ } });
+  }
+  if (ch) db.put('settings', st, true);
+  return n;
+}
 function fixBadDates() {
   let n = 0;
   db.all('assets').forEach(a => {
@@ -1546,7 +1574,7 @@ function bootAdmin() {
 }
 const PORT = +(process.env.PORT || 3000);
 if (require.main === module) {
-  settings(); try { const c = settings().fx.USD; if (c > 0) fxh.rec(c); setInterval(() => { const c2 = settings().fx.USD; if (c2 > 0) fxh.rec(c2); }, 3600e3); } catch (e) { /* kurs tarixi ixtiyoriy */ } bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } applyExt(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
+  settings(); try { const c = settings().fx.USD; if (c > 0) fxh.rec(c); setInterval(() => { const c2 = settings().fx.USD; if (c2 > 0) fxh.rec(c2); }, 3600e3); } catch (e) { /* kurs tarixi ixtiyoriy */ } bootAdmin(); try { fixBadDates(); } catch (e) { console.error('sana tuzatish:', e.message); } try { migrateVenues(); } catch (e) { console.error('joy nomlari:', e.message); } applyExt(); scheduleRefresh(); autoBackup(); setInterval(autoBackup, 3600e3); setTimeout(() => reportLoop(), 60000); setInterval(() => pullPendingDeps().catch(e => console.error(e.message)), 300e3); setInterval(() => pollOrders().catch(e => console.error('birja tekshiruvi:', e.message)), 15e3); setInterval(() => { try { autoDeposits(); } catch (e) { console.error('omonat avto:', e.message); } }, 600e3); setInterval(() => reportLoop(), 3600e3); setTimeout(() => stochRun().catch(e => console.error('stoch:', e.message)), 40000); setInterval(() => stochRun().catch(e => console.error('stoch:', e.message)), 3600e3); setTimeout(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 25000); setInterval(() => { try { bondLoop(); } catch (e) { console.error('obligatsiya:', e.message); } }, 3600e3); setInterval(() => checkAlerts().catch(e => console.error('alertlar:', e.message)), 60e3);
   /* uzse.uz kunlik yangilash: har 30 daqiqada (havola sozlangan bo'lsa); seans 16:00 dan keyin ham ishlaydi */
   setInterval(() => syncAllHist().catch(e => console.error('tarix yangilash:', e.message)), 5 * 60e3); setTimeout(() => { db.all('assets').forEach(x => seedPrice(x.id)); syncAllHist().catch(() => { }); }, 15000);
   app.listen(PORT, () => {
@@ -1555,4 +1583,4 @@ if (require.main === module) {
     if (liveMode() || !settings().priceT || now() - settings().priceT > priceEvery()) refreshPrices().catch(() => { });
   });
 }
-module.exports = { fixBadDates, app, settings, loadS, reportLoop, stochRun, stochMap, refreshPrices, checkAlerts, fillTpl, syncProv, syncAllHist, provDue, histDue, bondLoop, bondInfo };
+module.exports = { migrateVenues, fixBadDates, app, settings, loadS, reportLoop, stochRun, stochMap, refreshPrices, checkAlerts, fillTpl, syncProv, syncAllHist, provDue, histDue, bondLoop, bondInfo };

@@ -71,9 +71,9 @@ function dateMs(v) {
 }
 const KEYS = [['id', /^(id|raqam|№|#|order ?id|trade ?id)$/], ['sym', /^(cripto|crypto|kripto|aktiv|asset|coin|symbol|ticker)$/], ['stable', /^(stable|stablecoin|valyuta|settle|quote|pul)$/], ['t', /^(date|sana|vaqt|time|datetime)$/],
   ['side', /^(buy ?\/ ?sell|side|tur|type|amal|buy-sell)$/], ['ot', /^(order ?\/ ?market|order|market|order type|order-market)$/], ['price', /^(price|narx)$/], ['amount', /^(amount|miqdor|qty|quantity|hajm)$/],
-  ['total', /^(total|jami|summa|sum)$/], ['fee', /^(fee|komissiya|commission)$/], ['feeSym', /^(fee ?(kripto|crypto|asset|coin|currency|valyuta)|komissiya (aktivi|valyutasi))$/], ['ex', /^(exchange|birja|venue|joy|platform)$/]];
+  ['total', /^(total|jami|summa|sum)$/], ['fee', /^(fee|komissiya|commission)$/], ['feeSym', /^(fee ?(kripto|crypto|asset|coin|currency|valyuta)|komissiya (aktivi|valyutasi))$/], ['ex', /^(exchange|birja|venue|joy|platform)$/], ['note', /^(izoh|note|comment|izohlar|eslatma)$/], ['from', /^(from|qayerdan|from account|hisob ?1)$/], ['to', /^(to|qayerga|to account|hisob ?2)$/]];
 const ORDER = ['id', 'sym', 'stable', 't', 'side', 'ot', 'price', 'amount', 'total', 'fee', 'feeSym', 'ex'];
-const side = s => { s = String(s || '').trim().toLowerCase(); return /^(buy|b|xarid|sotib ?olish|sotib olindi)$/.test(s) ? 'BUY' : /^(sell|s|sotish|sotildi)$/.test(s) ? 'SELL' : /^(dep[oa]zit|deposit|kirim|kirdi|in|topup|top-up)$/.test(s) ? 'DEPOZIT' : /^(withdraw|withdrawal|chiqim|chiqdi|yechish|out)$/.test(s) ? 'WITHDRAW' : ''; };
+const side = s => { s = String(s || '').trim().toLowerCase(); return /^(buy|b|xarid|sotib ?olish|sotib olindi)$/.test(s) ? 'BUY' : /^(sell|s|sotish|sotildi)$/.test(s) ? 'SELL' : /^(dep[oa]zit|deposit|kirim|kirdi|in|topup|top-up)$/.test(s) ? 'DEPOZIT' : /^(withdraw|withdrawal|chiqim|chiqdi|yechish|out)$/.test(s) ? 'WITHDRAW' : /^(transfer|move|o['‘’`]?tkazma|o['‘’`]?tkazish|ko['‘’`]?chirish|ichki)$/.test(s) ? 'MOVE' : ''; };
 function parseTable(tab) {
   tab = tab.filter(r => r && r.some(c => c !== undefined && String(c).trim() !== '')); if (!tab.length) throw new Error('Fayl bo‘sh.');
   const norm = c => String(c === undefined ? '' : c).trim().toLowerCase().replace(/\s+/g, ' '), head = tab[0].map(norm), map = {};
@@ -86,7 +86,7 @@ function parseTable(tab) {
   const out = [], warn = [];
   tab.slice(hasHead ? 1 : 0).forEach((r, i) => {
     const g = k => r[map[k]], s = k => (g(k) === undefined || g(k) === null ? '' : String(g(k)).trim());
-    const row = { n: i + (hasHead ? 2 : 1), id: s('id'), sym: s('sym'), stable: s('stable'), t: dateMs(g('t')), side: side(g('side')), sideRaw: s('side'), ot: s('ot').toLowerCase(), price: num(g('price')), amount: num(g('amount')), total: num(g('total')), fee: num(g('fee')), feeSym: s('feeSym'), ex: s('ex'), tRaw: s('t') };
+    const row = { n: i + (hasHead ? 2 : 1), id: s('id'), sym: s('sym'), stable: s('stable'), t: dateMs(g('t')), side: side(g('side')), sideRaw: s('side'), ot: s('ot').toLowerCase(), price: num(g('price')), amount: num(g('amount')), total: num(g('total')), fee: num(g('fee')), feeSym: s('feeSym'), ex: s('ex'), note: s('note'), from: s('from'), to: s('to'), tRaw: s('t') };
     if (!row.sym && !row.id && isNaN(row.amount)) return; out.push(row);
   });
   if (!hasHead) warn.push('Sarlavha qatori topilmadi — ustunlar tartibi bo‘yicha o‘qildi (ID, Cripto, Stable, Date, buy/sell, Order/market, Price, Amount, Total, fee, fee kripto, Exchange).');
