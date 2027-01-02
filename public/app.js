@@ -185,7 +185,7 @@ window.B = (function () {
     (B.hooks || []).forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
     if (B.after) { try { B.after(); } catch (e) { console.error(e); } }
   }
-  B.hooks = []; B.onbind = B.onbind || {};
+  B.hooks = []; B.onbind = B.onbind || {}; B.oninput = B.oninput || {};
   B.rerender = render;
 
   /* ---------- hodisalar ---------- */
@@ -203,7 +203,7 @@ window.B = (function () {
   document.addEventListener('input', function (e) {
     var t = e.target, b = t.getAttribute && t.getAttribute('data-bind'); if (!b) return;
     ST.f[b] = t.type === 'checkbox' ? t.checked : t.value; dirty = true;
-    if (t.getAttribute('data-live')) refocus(b, t.selectionStart);
+    if (t.getAttribute('data-live')) refocus(b, t.selectionStart); else { var hi = B.oninput[b]; if (hi && hi(b, t)) refocus(b, t.selectionStart); }   /* oninput: yozayotganda boshqa maydonni hisoblash (true qaytarsa qayta chiziladi) */
   });
   document.addEventListener('change', function (e) {
     var t = e.target, b = t.getAttribute && t.getAttribute('data-bind'); if (!b) return;

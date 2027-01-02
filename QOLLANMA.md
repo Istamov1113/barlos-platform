@@ -54,6 +54,21 @@ Server o'zi ham har 6 soatda `data/backups` papkasiga zaxira nusxa saqlab boradi
 2. Aktivlar → Tarixiy ma'lumotlar → "Barcha tarixni tozalash".
 3. Barcha uzse.uz fayllarini (nomida ISIN bor) bitta bo'lib shu bo'limdagi "Yuklash" orqali qayta yuklang. Har bir aktivning "Manba kodi"da ISIN bo'lishi shart.
 
+## 2.27.0: «Jett.uz» nomi bitta, komissiya qoidalari, yagona kiritish oynasi
+
+**Hammasi o'z kompyuteringizda (localhost) ishlaydi.**
+
+1. **Joy nomi hamma joyda «Jett.uz».** «Jet.uz», «jet.uz», «Jett.uz», «jett» — qanday yozilsa ham tizim ularni bitta «Jett.uz» deb tushunadi (tranzaksiya, order, aktiv, komissiya sozlamasi, hisobotlar). **Muammoning sababi shu edi:** birjaning nomi «Jett.uz» yozilgan, komissiya qoidasi esa «Jet.uz» ostida turardi, tizim ikkisini bir joy deb bilmasdi va Jett.uz orderiga oddiy qoida (0.1%, aktivning o'zida — masalan SQBN) qo'llanardi. Endi Jett.uz komissiyasi **doim so'mda (0.99%)** — sotib olishda ham, sotishda ham. Yangilangandan keyin sayt birinchi ishga tushganda eski yozuvlardagi «Jet.uz» avtomatik «Jett.uz» ga o'zgaradi, hali «Signal» bosqichida turgan orderlarning komissiyasi qayta hisoblanadi (bajarilgan bitimlar o'zgarmaydi).
+2. **Komissiya qoidalari:** Jett.uz — doim so'mda; Binance/Bitget — **sotib olishda aktivning o'zida**, **sotishda USDT da** (Sozlamalar → «Birjalar komissiyasi» da o'zgartirish mumkin); IBKR — dollarda.
+3. **Hisobotda komissiyani hisoblash avvalgi holatga qaytarildi** (2.26.0 dagi «portfeldan haqiqiy ayirilgan» usul olib tashlandi): komissiya tranzaksiyada yozilgan summa bo'yicha olinadi. Faqat bitta eslatma qoldi: komissiya savdo summasining 20% idan oshsa, hisobot oxirida qizil «Eslatma» chiqadi va bitim raqami ko'rsatiladi — bu noto'g'ri kiritilgan summani tez topishga yordam beradi. 2.26.0 dagi qolgan tuzatishlar (portfel tarkibi, yozuvlar ustma-ust tushmasligi, dollar kursi tarixi) saqlangan.
+4. **Yagona kiritish (Amallar → «✎ Yagona kiritish»).** Bitta qator — Excel dagi bitta qator: **ID · Cripto · Stable · Sana va vaqt · Buy/Sell · Order/Market · Narx · Miqdor · Jami · Komissiya · Komissiya aktivi · Birja** + **Izoh**.
+   - Narx va Miqdor yozilsa **Jami** o'zi hisoblanadi (Jami yozilsa, narx yoki miqdor hisoblanadi).
+   - **Komissiya bo'sh qoldirilsa** — birjaning qoidasi bilan avtomatik hisoblanadi (masalan Binance da XRP sotib olish: 4.9 XRP → 0.0049 XRP; Jett.uz: 0.99% so'mda). «Ko'rib chiqish» da aniq summa ko'rinadi.
+   - **O'tkazma** (ikkinchi tugma): aktiv, miqdor, **Qayerdan (1-hisob)** va **Qayerga (2-hisob)** — masalan Bank → Binance, komissiya va izoh bilan.
+   - Bir xil **ID** ikkinchi marta kiritilmaydi. Order turi (limit/market) va izoh tranzaksiyada saqlanadi.
+   - Yozuv Excel/CSV kiritish bilan **bir xil tekshiruv va yozuv yo'lidan** o'tadi, shuning uchun qo'lda kiritilgan ham, fayldan kelgan ham bir xil ko'rinadi. Excel/CSV ga ham yangi ustunlar qo'shildi: **Izoh, Qayerdan, Qayerga** va buy/sell ustunida **Transfer** (o'tkazma).
+   - Hisoblarni tanlaysiz (yoki hammasini): miqdor hisoblarga ularning qoldig'iga qarab bo'linadi.
+
 ## 2.26.0: Hisobot xatolari tuzatildi, portfel tarkibi (guruh va aktiv ulushlari), dollar kursi tarixi
 
 **Hammasi o'z kompyuteringizda (localhost) ishlaydi.**

@@ -184,4 +184,82 @@
     if (I.res) h += '<div class="note"><b>Natija:</b> ' + I.res.ok + ' ta bitim yozildi, ' + I.res.dup + ' ta takror, ' + I.res.error + ' ta xato (yozilmadi).</div>' + table(I.res, true);
     return h + '</section>';
   };
+
+  /* ================= YAGONA KIRITISH (2.27.0) =================
+     Bitta qator = Excel'dagi bitta qator: ID · Cripto · Stable · Date · buy/sell · Order/market · Price · Amount · Total · fee · fee kripto · Exchange (+ Izoh).
+     O'tkazma ham shu ko'rinishda: aktiv, miqdor, ikki joy (Qayerdan → Qayerga, masalan Bank → Binance). Excel/CSV import bilan bir xil tekshiruv va yozuv yo'li. */
+  var E = ST.ent = ST.ent || { open: false, mode: 'trade', sel: null, plan: null, res: null, busy: false };
+  var Core = B.Core, sel = B.sel, fld = B.fld;
+  function eAssets() { return D().assets.filter(function (a) { return !a.archived; }).sort(function (a, b) { return (a.group === 'naqd') - (b.group === 'naqd') || a.sym.localeCompare(b.sym); }); }
+  function eAsset() { var l = eAssets(), id = ST.f.en_aid; return l.filter(function (a) { return a.id === id; })[0] || l.filter(function (a) { return a.group !== 'naqd'; })[0] || l[0]; }
+  function eSide() { return ST.f.en_side || 'BUY'; }
+  function eVenue(x) { return Core.normVenue(ST.f.en_ex || (x ? Core.venueOf(x) : '')); }
+  function eStable(x) { var l = eAssets().filter(function (a) { return a.group === 'naqd' && a.id !== (x && x.id); }), st = ST.f.en_st; if (st && l.some(function (a) { return a.id === st; })) return st; var d = x ? Core.settleAsset(B.S(), x, null) : null; return d ? d.id : (l[0] || {}).id; }
+  function eSelIds() { return Object.keys(E.sel || {}).filter(function (k) { return E.sel[k]; }); }
+  function eReset() { E.plan = null; E.res = null; }
+  B.acts.entopen = function () { E.open = true; if (!E.sel) { E.sel = {}; accList().forEach(function (a) { E.sel[a.id] = true; }); } eReset(); ST.page = 'amal'; };
+  B.acts.entclose = function () { E.open = false; eReset(); };
+  B.acts.entmode = function (el) { E.mode = el.getAttribute('data-v'); eReset(); };
+  B.acts.entsel = function (el) { var id = el.getAttribute('data-v'); E.sel[id] = !E.sel[id]; eReset(); };
+  B.acts.entall = function (el) { var on = el.getAttribute('data-v') === '1'; E.sel = {}; if (on) accList().forEach(function (a) { E.sel[a.id] = true; }); eReset(); };
+  ['en_aid', 'en_st', 'en_side', 'en_ot', 'en_ex', 'en_from', 'en_to', 'en_feeSym', 'en_fee', 'en_id', 'en_t', 'en_note'].forEach(function (k) { B.onbind[k] = function () { eReset(); if (k === 'en_aid') { delete ST.f.en_price; delete ST.f.en_total; delete ST.f.en_st; delete ST.f.en_ex; delete ST.f.en_feeSym; } B.rerender(); }; });
+  function rnd(v) { return String(+(+v).toPrecision(12)); }
+  /* yozayotganda: Jami = narx × miqdor; Jami yozilsa narx yoki miqdor hisoblanadi */
+  function calc(name) { return function () { var had = !!E.plan || !!E.res; eReset(); var p = +ST.f.en_price, a = +ST.f.en_amount, t = +ST.f.en_total, ch = false;
+    if (name === 'en_total') { if (t > 0 && a > 0) { ST.f.en_price = rnd(t / a); ch = true; } else if (t > 0 && p > 0) { ST.f.en_amount = rnd(t / p); ch = true; } }
+    else if (p > 0 && a > 0) { ST.f.en_total = rnd(p * a); ch = true; }
+    return ch || had; }; }
+  ['en_price', 'en_amount', 'en_total'].forEach(function (k) { B.oninput[k] = calc(k); });
+  ['en_id', 'en_fee', 'en_note'].forEach(function (k) { B.oninput[k] = function () { var had = !!E.plan || !!E.res; eReset(); return had; }; });
+  function eRow() {
+    var x = eAsset(), f = ST.f, move = E.mode === 'move', side = move ? 'MOVE' : eSide(), ex = eVenue(x), row = { n: 1, id: (f.en_id || '').trim(), sym: x ? x.sym : '', t: f.en_t ? new Date(f.en_t).getTime() : Date.now(), side: side, amount: +f.en_amount, note: (f.en_note || '').trim() };
+    if (f.en_fee !== undefined && f.en_fee !== '') { row.fee = +f.en_fee; row.feeSym = f.en_feeSym || (move ? (x ? x.sym : '') : (x ? Core.feeCur(B.S(), x, side, ex) : '')); }
+    if (move) { row.from = Core.normVenue(f.en_from || (Core.venueList(B.S()).indexOf('Bank') >= 0 ? 'Bank' : '')); row.to = Core.normVenue(f.en_to || ''); return row; }
+    row.ex = ex;
+    if (side === 'BUY' || side === 'SELL') { var st = D().assets.filter(function (a) { return a.id === eStable(x); })[0]; row.stable = st ? st.sym : ''; row.ot = f.en_ot || 'limit'; row.price = +f.en_price; row.total = f.en_total !== undefined && f.en_total !== '' ? +f.en_total : undefined; }
+    return row;
+  }
+  B.acts.entpreview = function () {
+    var ids = eSelIds(); if (!ids.length) { B.toast('Hisoblarni tanlang.', true); return false; }
+    E.busy = true; return B.api('POST', '/api/import/preview', { rows: [eRow()], accs: ids, src: 'manual' }).then(function (p) { E.plan = p; E.res = null; E.busy = false; B.rerender(); }).catch(function (e) { E.busy = false; E.plan = null; B.toast(e.message, true); B.rerender(); });
+  };
+  B.acts.entrun = function () {
+    var p = E.plan; if (!p || !p.ok) return false;
+    return B.run(B.api('POST', '/api/import/run', { rows: [eRow()], accs: eSelIds(), src: 'manual' }), 'Yozuv saqlandi').then(function (r) { E.res = r; E.plan = null; ['en_id', 'en_amount', 'en_total', 'en_fee', 'en_note', 'en_t'].forEach(function (k) { delete ST.f[k]; }); B.rerender(); });
+  };
+  function eTable(plan) {
+    var h = '<div class="tw"><table style="min-width:640px"><thead><tr><th>Nima</th><th>Joy</th><th class="n">Komissiya</th><th>Hisoblar</th><th>Holat</th></tr></thead><tbody>';
+    plan.rows.forEach(function (r) { var b = BADGE[r.status] || ['', r.status]; h += '<tr><td>' + esc(r.what || ((r.side || '') + ' ' + (r.sym || ''))) + '</td><td>' + esc(r.ex || '') + '</td><td class="n">' + (r.fee > 0 ? esc(+(+r.fee).toPrecision(8)) + ' ' + esc(r.feeSym || '') + (r.autoFee ? '<div class="muted mini">avtomatik</div>' : '') : '—') + '</td><td class="n">' + (r.n_acc || '') + (r.by ? '<div class="muted mini">' + esc(r.by) + '</div>' : '') + '</td><td><span class="pill ' + b[0] + '">' + b[1] + '</span>' + (r.msg ? '<div class="' + (r.status === 'error' ? 'bad' : 'muted') + ' mini">' + esc(r.msg) + '</div>' : '') + (r.warn || []).map(function (w) { return '<div class="muted mini">⚠ ' + esc(w) + '</div>'; }).join('') + '</td></tr>'; });
+    return h + '</tbody></table></div>';
+  }
+  B.entryCard = function () {
+    if (!E.open) return '';
+    var x = eAsset(); if (!x) return '';
+    var f = ST.f, move = E.mode === 'move', side = eSide(), ex = eVenue(x), tr = !move && (side === 'BUY' || side === 'SELL'), vs = Core.venueList(B.S()).map(function (v) { return [v, v]; });
+    var aopts = eAssets().map(function (a) { return [a.id, a.sym + ' — ' + a.name]; }), sopts = eAssets().filter(function (a) { return a.group === 'naqd' && a.id !== x.id; }).map(function (a) { return [a.id, a.sym]; });
+    var h = '<section class="card stack"><div class="row sb"><h2>Yagona kiritish</h2><button class="btn ghost small" data-act="entclose">Yopish</button></div>';
+    h += '<div class="seg tabs" role="tablist"><button data-act="entmode" data-v="trade" aria-pressed="' + !move + '">Bitim (buy / sell, kirim / chiqim)</button><button data-act="entmode" data-v="move" aria-pressed="' + move + '">O‘tkazma (joydan joyga)</button></div>';
+    var feeHint = '';
+    if (tr) { var cfg = Core.feeCfg(B.S(), ex), fc = Core.feeCur(B.S(), x, side, ex); feeHint = 'bo‘sh = avtomatik: ' + ex + ' ' + cfg.rate + '%, ' + (fc === x.sym ? x.sym + ' (aktivning o‘zida)' : fc); }
+    var feeOpts = [['', move ? x.sym + ' (o‘tkazilayotgan aktivning o‘zida)' : 'Avtomatik (' + ex + ' qoidasi)']].concat(eAssets().map(function (a) { return [a.sym, a.sym]; }));
+    var g = fld('ID (ixtiyoriy)', '<input type="text" placeholder="masalan 8063"' + bind('en_id') + '>') + fld(move ? 'Aktiv' : 'Cripto (aktiv)', sel('en_aid', aopts, x.id));
+    if (tr) g += fld('Stable (hisob-kitob puli)', sel('en_st', sopts, eStable(x)));
+    g += fld('Sana va vaqt (bo‘sh = hozir)', '<input type="datetime-local"' + bind('en_t', '') + '>');
+    if (!move) g += fld('Buy / Sell', sel('en_side', [['BUY', 'BUY — sotib olish'], ['SELL', 'SELL — sotish'], ['DEPOZIT', 'DEPOZIT — kirim'], ['WITHDRAW', 'WITHDRAW — chiqim']], side));
+    if (tr) g += fld('Order / Market', sel('en_ot', [['limit', 'limit'], ['market', 'market']], f.en_ot || 'limit')) + fld('Narx (' + esc(x.curr) + ')', '<input type="number" step="any" min="0"' + bind('en_price') + '>');
+    g += fld('Miqdor (' + esc(x.sym) + ')', '<input type="number" step="any" min="0"' + bind('en_amount') + '>');
+    if (tr) g += fld('Jami (narx × miqdor)', '<input type="number" step="any" min="0"' + bind('en_total') + '>');
+    g += fld('Komissiya' + (feeHint ? ' (' + esc(feeHint) + ')' : ''), '<input type="number" step="any" min="0"' + bind('en_fee') + '>') + fld('Komissiya aktivi', sel('en_feeSym', feeOpts, f.en_feeSym || ''));
+    if (move) { var fr = Core.normVenue(f.en_from || (Core.venueList(B.S()).indexOf('Bank') >= 0 ? 'Bank' : vs[0][0])), to = f.en_to || (vs.filter(function (v) { return v[0].toLowerCase() !== fr.toLowerCase(); })[0] || [''])[0]; g += fld('Qayerdan (1-hisob)', sel('en_from', vs, fr)) + fld('Qayerga (2-hisob)', sel('en_to', vs, to)); }
+    else g += fld('Birja / joy', sel('en_ex', vs, ex));
+    g += fld('Izoh', '<input type="text" maxlength="200"' + bind('en_note') + '>');
+    h += '<div class="form-grid">' + g + '</div>';
+    var rows = accList().map(function (a) { return '<tr class="rowlink" data-act="entsel" data-v="' + a.id + '"><td style="width:34px"><input type="checkbox"' + (E.sel && E.sel[a.id] ? ' checked' : '') + ' style="pointer-events:none" tabindex="-1"></td><td><b>' + esc(a.owner) + '</b> <span class="muted">· ' + esc(a.name) + '</span></td></tr>'; }).join('');
+    h += '<div class="row"><b>Qaysi hisoblarga taqsimlansin?</b><button class="btn ghost small" data-act="entall" data-v="1">Hammasi</button><button class="btn ghost small" data-act="entall" data-v="0">Tozalash</button></div><div class="tw" style="max-height:180px;overflow:auto"><table style="min-width:320px"><tbody>' + rows + '</tbody></table></div>';
+    h += '<div class="row"><button class="btn" data-act="entpreview">Ko‘rib chiqish</button><span class="muted mini">Tasdiqlamaguncha hech narsa yozilmaydi. Miqdor hisoblarga ularning qoldig‘iga qarab bo‘linadi.</span></div>';
+    if (E.busy) h += '<p class="muted">Tekshirilmoqda…</p>';
+    if (E.plan) { h += eTable(E.plan); h += E.plan.ok ? '<div class="row"><button class="btn" data-act="entrun">Tasdiqlash va yozish</button></div>' : '<p class="bad">Xato bor: tuzating va qayta ko‘rib chiqing. Hech narsa yozilmadi.</p>'; }
+    if (E.res) h += '<div class="note"><b>Natija:</b> ' + (E.res.ok ? 'yozuv saqlandi.' : 'yozilmadi.') + '</div>' + eTable(E.res);
+    return h + '</section>';
+  };
 })(window.B || window.BARLOS);

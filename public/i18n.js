@@ -49,7 +49,7 @@ window.I18N=(function(){
   ['2FA yoqilgan','2FA включена','2FA on'],['2FA o’chiq','2FA выключена','2FA off'],['Ikki bosqichli himoya (2FA)','Двухфакторная защита (2FA)','Two-factor protection (2FA)'],['Parolni o’zgartirish','Сменить пароль','Change password'],
   ['F.I.O.','Ф.И.О.','Full name'],['Tug’ilgan sana','Дата рождения','Date of birth'],['Jinsi','Пол','Gender'],['Fuqaroligi','Гражданство','Citizenship'],['Pasport','Паспорт','Passport'],
   ['Telefon','Телефон','Phone'],['Elektron pochta','Эл. почта','Email'],['Manzil','Адрес','Address'],['Til','Язык','Language'],['Vaqt mintaqasi','Часовой пояс','Time zone'],
-  ['Bank','Банк','Bank'],['So’m hisob raqami','Счёт в сумах','Account (UZS)'],['Bank kartasi','Банковская карта','Bank card'],['Jet.uz depo hisobi','Депо-счёт Jet.uz','Jet.uz depo account'],
+  ['Bank','Банк','Bank'],['So’m hisob raqami','Счёт в сумах','Account (UZS)'],['Bank kartasi','Банковская карта','Bank card'],['Jett.uz depo hisobi','Депо-счёт Jett.uz','Jett.uz depo account'],
   ['Kirish usuli','Способ входа','Sign-in method'],['Parol o’zgargan','Пароль изменён','Password changed'],['Shaxsni tasdiqlash','Подтверждение личности','Identity verification'],
   ['Foydalanuvchi','Пользователь','User'],['Rol','Роль','Role'],['Hisob turi','Тип счёта','Account type'],['Oxirgi kirish','Последний вход','Last sign-in'],['Qurilmalar','Устройства','Devices'],['Faol','Активен','Active'],
   ['Portfel sozlamalari','Настройки портфеля','Portfolio settings'],['Joriy balans','Текущий баланс','Current balance'],['Pul yechish','Вывод средств','Withdraw funds'],
